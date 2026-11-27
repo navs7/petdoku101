@@ -61,6 +61,10 @@ results are rejected by the old rules.
   A placed pet is judged against the unique solution, never against rule conflicts.
 - **Input**: single tap toggles a white ✕; a second tap on the same tile within 350 ms places a pet.
   Undo and Clear only touch white ✕ notes.
+- **Pause**: `.board.paused` hides every cell, colours included. `leaveGame()` (visibility hidden, window blur without focus, pagehide)
+  closes an open hint and pauses. The OS takes the recent-apps thumbnail on its own schedule, so hiding the board there is best effort.
+  Hint view stops the clock with the board visible, on purpose.
+- `paint()` redraws every cell, so one-off animations (`pop`, `bad` shake) are tied to `G.pop`.
 - **Lives**: 3 per game. Third wrong pet ends that game for the day (ranked days only; past days are practice and can be retried).
 - **Scoring** (`scoreFor`): Score Attack = base (300/550/800) + speed bonus up to 200 − 50 per wrong pet − 75 per hint, minimum 50.
   Time Attack = solve time + 15 s per wrong pet + 30 s per hint. Stars: Score Attack by wrong pets + hints (0 → 3, 1–2 → 2, else 1);

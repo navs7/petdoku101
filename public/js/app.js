@@ -133,9 +133,14 @@ async function boot() {
   S.me ? go('home') : onboarding();
   document.addEventListener('visibilitychange', () => {
     S.today = dateKey();
-    if (document.hidden && G && !G.done) setPaused(true);
-    else if (!document.hidden && !inGame() && S.me) go(S.tab);
+    if (document.hidden) leaveGame();
+    else if (!inGame() && S.me) go(S.tab);
   });
+  // Opening the recent-apps view often takes focus away before (or without) hiding the page, and the phone
+  // takes its thumbnail around then, so cover the board on the earliest signal. hasFocus() skips a late
+  // blur from our own confirm() dialog.
+  window.addEventListener('blur', () => { if (!document.hasFocus()) leaveGame(); });
+  window.addEventListener('pagehide', leaveGame);
   setInterval(() => { const c = $('#cd'); if (c) c.textContent = untilMidnight(); }, 1000);
 }
 function untilMidnight() {
@@ -494,7 +499,7 @@ function paint() {
   for (let i = 0; i < n * n; i++) {
     const r = (i / n) | 0, c = i % n, v = cells[i];
     const cls = ['cell', c < n - 1 && regions[i] !== regions[i + 1] && 'rB', r < n - 1 && regions[i] !== regions[i + n] && 'bB', c === n - 1 && 'eR', r === n - 1 && 'eB',
-      v === 3 && 'bad', i === G.pop && 'pop', v === 1 && 'marked',
+      v === 3 && i === G.pop && 'bad', i === G.pop && 'pop', v === 1 && 'marked',
       hv && !(ghost.has(i) || ruled.has(i) || out.has(i) || i === tgt || v >= 2) && 'hv-dim', hv && out.has(i) && 'hv-out',
       hv && st.src.includes(i) && 'hv-src', i === tgt && 'hv-target'].filter(Boolean).join(' ');
     const inner = hv && (ghost.has(i) || i === tgt) ? pet(icon) : hv && ruled.has(i) ? RULED_X : v === 3 ? RED_X : v === 2 ? pet(icon) : v === 1 ? X_SVG : '';
@@ -504,6 +509,12 @@ function paint() {
   const placed = cells.filter((v) => v === 2).length, pen = G.mode === 'level' ? '−50 pts each' : '+15 s each';
   $('#st').innerHTML = `<span>Pets <b>${placed}/${n}</b></span><span class="lives" aria-label="${LIVES - G.mistakes} of ${LIVES} lives left">${[0, 1, 2].map((k) => `<i class="${k < LIVES - G.mistakes ? 'on' : ''}">♥</i>`).join('')} <small style="font-weight:500">${pen}</small></span><span>Hints <b>${G.hints}</b></span>`;
   const hc = $('#hc'); hc.hidden = !G.hints; hc.textContent = G.hints;
+}
+// The player looked away: close an open hint (asking again is not charged twice), stop the clock, hide the board.
+function leaveGame() {
+  if (!G || G.done) return;
+  if (G.hv) endHint(false);
+  setPaused(true);
 }
 function setPaused(p) {
   if (!G || G.done || G.hv) return; G.paused = p; G.last = performance.now();
@@ -618,7 +629,7 @@ function endHint(apply) {
 }
 
 function gameOver() {
-  G.done = true; stopTimer(); paint();
+  G.done = true; stopTimer(); // tap() has just drawn the board, with the last red ✕ shaking
   const { mode, date, practice, diff } = G;
   localStorage.removeItem(gKey(mode, date, diff));
   if (!practice) ls.set(lostKey(mode, date, diff), { ms: Math.round(G.ms), level: G.level, diff });

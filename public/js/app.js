@@ -30,7 +30,7 @@ const S = {
   set: { piece: 0, ...(ls.get('purr:settings', {})) },
   rank: { mode: 'level', date: dateKey(), tab: 'level', diff: 'easy' },
 };
-let G = null, timer = null, tick = null;
+let G = null, timer = null;
 const inGame = () => !!G || nav.layers.some((l) => l.kind === 'game'); // true while a puzzle is loading too
 const hist = () => ls.get('purr:hist:' + (S.me?.uid || ''), {});
 const saveHist = (h) => ls.set('purr:hist:' + (S.me?.uid || ''), h);
@@ -131,16 +131,14 @@ async function boot() {
     return;
   }
   S.me ? go('home') : onboarding();
+  // Leaving the app does not stop the clock (only the player does). Save on the way out, because the phone
+  // may close a background page, and catch the display up on the way back.
   document.addEventListener('visibilitychange', () => {
     S.today = dateKey();
-    if (document.hidden) leaveGame();
+    if (document.hidden) persist();
+    else if (G) tick();
     else if (!inGame() && S.me) go(S.tab);
   });
-  // Opening the recent-apps view often takes focus away before (or without) hiding the page, and the phone
-  // takes its thumbnail around then, so cover the board on the earliest signal. hasFocus() skips a late
-  // blur from our own confirm() dialog.
-  window.addEventListener('blur', () => { if (!document.hasFocus()) leaveGame(); });
-  window.addEventListener('pagehide', leaveGame);
   setInterval(() => { const c = $('#cd'); if (c) c.textContent = untilMidnight(); }, 1000);
 }
 function untilMidnight() {
@@ -444,27 +442,45 @@ function praise(i) {
 }
 const COLORS = ['#E3B93F', '#E6A8C7', '#C45C8E', '#8E7BD0', '#4FB3A6', '#5B9BE0', '#7DBE5A', '#EE8A4C', '#E0645C', '#A79384'];
 function stopTimer() { clearInterval(timer); timer = null; }
+// ---- game clock ----
+// Only the player stops it: the Pause button, Rules, or Back. It counts wall-clock time, so time spent
+// outside the app still counts, even if the phone froze or closed the page: the save records when it was
+// made and whether the clock was stopped. Capped at the most a result may report (firestore.rules).
+const MAX_MS = 86400000;
+function tick() {
+  if (!G || G.done) return;
+  const now = Date.now();
+  if (!G.paused) G.ms = Math.min(MAX_MS, G.ms + Math.max(0, now - G.last));
+  G.last = now;
+  const t = $('#tm'); if (t) t.textContent = fmtTime(G.ms);
+}
 function startGame(mode, date, diff) {
-  dropKind('game'); addLayer(() => { persist(); go(S.tab); }, 'game');
+  dropKind('game'); addLayer(quitGame, 'game');
   app.innerHTML = `<div class="loader">${pet(S.me.avatar || 0)}</div>`;
   setTimeout(async () => {
     const level = levelFor(date), cfg = configFor(mode, level, diff, date), p = await getPuzzle(mode, level, cfg), n = p.size;
     const sv = ls.get(gKey(mode, date, diff));
-    const ok = sv && sv.cells?.length === n * n;
+    const ok = sv && sv.cells?.length === n * n, now = Date.now();
+    const away = ok && sv.paused === false && sv.at ? Math.max(0, now - sv.at) : 0; // older saves have no `at`
     G = {
       mode, date, level, diff, cfg, n, regions: p.regions, solution: p.solution,
-      cells: ok ? sv.cells.map((v, i) => (v === 2 && p.solution[(i / n) | 0] !== i % n ? 3 : v)) : new Array(n * n).fill(0), ms: ok ? sv.ms : 0, mistakes: ok ? sv.mistakes : 0, hints: ok ? sv.hints : 0, hintPaid: ok ? sv.hintPaid ?? -1 : -1,
-      undo: [], paused: false, done: false, practice: date !== S.today, last: performance.now(), pop: -1,
+      cells: ok ? sv.cells.map((v, i) => (v === 2 && p.solution[(i / n) | 0] !== i % n ? 3 : v)) : new Array(n * n).fill(0), ms: ok ? Math.min(MAX_MS, sv.ms + away) : 0, mistakes: ok ? sv.mistakes : 0, hints: ok ? sv.hints : 0, hintPaid: ok ? sv.hintPaid ?? -1 : -1,
+      undo: [], paused: !!(ok && sv.paused), done: false, practice: date !== S.today, last: now, pop: -1,
     };
     renderGame();
+    drawPause();
+    persist();
     timer = setInterval(() => {
-      const now = performance.now();
-      if (!G.paused && !G.done) { G.ms += now - G.last; const t = $('#tm'); if (t) t.textContent = fmtTime(G.ms); }
-      G.last = now; if (!G.done && Math.floor(now / 3000) !== G._sv) { G._sv = Math.floor(now / 3000); persist(); }
+      tick();
+      const slot3 = Math.floor(Date.now() / 3000); if (G && !G.done && slot3 !== G._sv) { G._sv = slot3; persist(); }
     }, 250);
   }, 40);
 }
-const persist = () => G && !G.done && ls.set(gKey(G.mode, G.date, G.diff), { cells: G.cells, ms: G.ms, mistakes: G.mistakes, hints: G.hints, hintPaid: G.hintPaid, diff: G.diff });
+function persist() {
+  if (!G || G.done) return;
+  tick();
+  ls.set(gKey(G.mode, G.date, G.diff), { cells: G.cells, ms: G.ms, at: G.last, paused: G.paused, mistakes: G.mistakes, hints: G.hints, hintPaid: G.hintPaid, diff: G.diff });
+}
 
 // Cell values: 0 empty, 1 white ✕ note, 2 correct pet (locked), 3 wrong pet = red ✕ (locked, cost a life).
 // Every pet is judged against the unique solution, so a correct pet can never be blamed for a wrong one.
@@ -473,7 +489,7 @@ function renderGame() {
   app.innerHTML = `<main class="play">
     <div class="bar"><button class="iconbtn" data-act="back" aria-label="Back">${ico(I.back)}</button>
       <h2>${mode === 'level' ? 'Score Attack' : 'Time Attack'}<small>Puzzle ${G.level} · ${mode === 'level' ? cfg.name + ' · ' : ''}${n}×${n}${G.practice ? ' · practice' : ''}</small></h2>
-      <div class="timer"><span id="tm">${fmtTime(G.ms)}</span><button class="iconbtn" data-act="pause" aria-label="Pause">${ico(I.pause)}</button></div></div>
+      <button class="pausebtn" data-act="pause" id="pb"><i id="pi"></i><span><b id="tm">${fmtTime(G.ms)}</b><small id="pl"></small></span></button></div>
     <div class="stat-row" id="st"></div>
     <div class="hintmsg" id="hm" hidden></div>
     <div class="board-wrap" style="position:relative"><div class="board" id="bd" style="--n:${n}"></div></div>
@@ -510,22 +526,29 @@ function paint() {
   $('#st').innerHTML = `<span>Pets <b>${placed}/${n}</b></span><span class="lives" aria-label="${LIVES - G.mistakes} of ${LIVES} lives left">${[0, 1, 2].map((k) => `<i class="${k < LIVES - G.mistakes ? 'on' : ''}">♥</i>`).join('')} <small style="font-weight:500">${pen}</small></span><span>Hints <b>${G.hints}</b></span>`;
   const hc = $('#hc'); hc.hidden = !G.hints; hc.textContent = G.hints;
 }
-// The player looked away: close an open hint (asking again is not charged twice), stop the clock, hide the board.
-function leaveGame() {
-  if (!G || G.done) return;
-  if (G.hv) endHint(false);
-  setPaused(true);
-}
 function setPaused(p) {
-  if (!G || G.done || G.hv) return; G.paused = p; G.last = performance.now();
+  if (!G || G.done || G.hv) return;
+  tick(); G.paused = p; // count the time up to this moment before changing state
+  drawPause(); persist();
+}
+// Board cover and button label for the current pause state.
+function drawPause() {
   const wrap = $('.board-wrap'); if (!wrap) return;
+  const p = G.paused;
   $('#bd').classList.toggle('paused', p); $('.pause')?.remove();
-  if (p) { wrap.insertAdjacentHTML('beforeend', `<div class="pause"><button class="btn" data-act="resume">${ico(I.play, 'width="18" height="18" fill="currentColor"')}Resume</button></div>`); persist(); }
+  if (p) wrap.insertAdjacentHTML('beforeend', `<div class="pause"><button class="btn" data-act="resume">${ico(I.play, 'width="18" height="18" fill="currentColor"')}Resume</button></div>`);
+  $('#pi').innerHTML = ico(p ? I.play : I.pause); $('#pl').textContent = p ? 'Resume' : 'Pause';
+  $('#pb').setAttribute('aria-label', p ? 'Resume the game' : 'Pause the game');
+}
+// Leaving by Back is a deliberate stop: the board is no longer on screen, so the game is saved paused.
+function quitGame() {
+  if (G && !G.done) { tick(); G.paused = true; persist(); }
+  go(S.tab);
 }
 function act(a) {
   if (!G) return;
-  if (G.hv && a !== 'back') { if (a === 'hv-apply') endHint(true); else if (a === 'hv-close') endHint(false); return; }
-  if (a === 'back') { persist(); go(S.tab); }
+  if (G.hv && a !== 'back') { if (a === 'hv-apply') endHint(true); else if (a === 'hv-close') endHint(false); else if (a === 'pause') { endHint(false); setPaused(true); } return; }
+  if (a === 'back') quitGame();
   else if (a === 'pause') setPaused(!G.paused);
   else if (a === 'resume') setPaused(false);
   else if (a === 'help') { setPaused(true); howTo(); }
@@ -608,7 +631,6 @@ function hint() {
   if (charged) { G.hints++; G.hintPaid = placed; persist(); }
   G.hv = { h, steps: [hintView(h)], k: 0 };
   G.hv.layer = addLayer(() => endHint(false), 'hint');
-  G.paused = true; G.last = performance.now();
   const hm = $('#hm'), hb = $('#hb'), cost = h.free ? 'Free hint' : charged ? 'Hint used · ' + (G.mode === 'level' ? '−75 pts' : '+30 s') : 'Hint · already counted for this pet';
   hm.innerHTML = '<button class="hclose" data-act="hv-close" aria-label="Close hint">✕</button><small>' + cost + '</small><p>' + G.hv.steps[0].msg + '</p>';
   hb.innerHTML = '<button class="btn" data-act="hv-apply">Apply</button>';
@@ -619,7 +641,6 @@ function hint() {
 function endHint(apply) {
   const hv = G?.hv; if (!hv) return;
   G.hv = null; removeLayer(hv.layer);
-  G.paused = false; G.last = performance.now();
   $('#hm').hidden = true; $('#hb').hidden = true; $('#st').hidden = false; $('.tools').hidden = false;
   if (apply) {
     applyHint(G.cells, hv.h);
@@ -629,7 +650,7 @@ function endHint(apply) {
 }
 
 function gameOver() {
-  G.done = true; stopTimer(); // tap() has just drawn the board, with the last red ✕ shaking
+  tick(); G.done = true; stopTimer(); // tap() has just drawn the board, with the last red ✕ shaking
   const { mode, date, practice, diff } = G;
   localStorage.removeItem(gKey(mode, date, diff));
   if (!practice) ls.set(lostKey(mode, date, diff), { ms: Math.round(G.ms), level: G.level, diff });
@@ -653,7 +674,7 @@ function gameOverSheet(mode, date, fromHome, practice, diff) {
 async function checkWin() {
   const placed = G.cells.filter((v) => v === 2).length;
   if (placed !== G.n) return;
-  G.done = true; stopTimer(); paint();
+  tick(); G.done = true; stopTimer(); paint();
   $$('.cell').forEach((c) => c.classList.add('win'));
   localStorage.removeItem(gKey(G.mode, G.date, G.diff));
   const { mode, date, cfg, diff } = G, r = scoreFor(mode, cfg, G);
@@ -792,7 +813,7 @@ const HOW = [
       const t = (inner) => `<div class="cell" style="background:${COLORS[0]}">${inner}</div>`;
       return `<div class="cycle">${t('')}<b>›</b>${t(X_SVG)}<b>2×</b>${t(pet(S.me?.avatar || 0))}</div>`;
     } },
-  { t: 'Two puzzles every day', p: '<b>Score Attack</b>: three boards a day, Easy 6×6, Moderate 8×8 and Hard 10×10, each with its own leaderboard. Wrong pets and hints lower your score, and the highest score wins. <b>Time Attack</b>: race the clock. Wrong pets and hints add seconds, and the fastest time wins. ',
+  { t: 'Two puzzles every day', p: '<b>Score Attack</b>: three boards a day, Easy 6×6, Moderate 8×8 and Hard 10×10, each with its own leaderboard. Wrong pets and hints lower your score, and the highest score wins. <b>Time Attack</b>: race the clock. Wrong pets and hints add seconds, and the fastest time wins. In both modes the clock keeps running if you leave the app, so tap Pause to stop it.',
     art: () => `<div class="modes2"><div class="m level">${pet(5)}<b>Score Attack</b><span>850 pts</span></div><div class="m time">${pet(3)}<b>Time Attack</b><span>1:45</span></div></div>` },
   { t: 'Stuck? Ask for a hint', p: 'A hint shows the next logical step on the board: squares to cross out (green ✕) or the one square left for a pet. Tap Apply to do it. Crossing out around pets you have placed is free; other hints cost 75 points in Score Attack or 30 seconds in Time Attack, at most once per pet.',
     art: () => {

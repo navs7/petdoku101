@@ -61,9 +61,11 @@ results are rejected by the old rules.
   A placed pet is judged against the unique solution, never against rule conflicts.
 - **Input**: single tap toggles a white ✕; a second tap on the same tile within 350 ms places a pet.
   Undo and Clear only touch white ✕ notes.
-- **Pause**: `.board.paused` hides every cell, colours included. `leaveGame()` (visibility hidden, window blur without focus, pagehide)
-  closes an open hint and pauses. The OS takes the recent-apps thumbnail on its own schedule, so hiding the board there is best effort.
-  Hint view stops the clock with the board visible, on purpose.
+- **Clock and pause**: only the player stops the clock: the timer button (`#pb`), Rules, or Back (`quitGame` saves the game paused).
+  Nothing pauses on blur, visibility change or hint view (the owner asked for this: a board seen in the recent-apps view must cost time).
+  `tick()` counts `Date.now()` differences, so frozen or closed pages still count; saves carry `at` and `paused`, and `startGame` adds the
+  gap to a save with `paused: false`. Call `tick()` before changing `G.paused` or finishing a game. `G.ms` is capped at 86,400,000 (rules).
+  `.board.paused` hides every cell, colours included.
 - `paint()` redraws every cell, so one-off animations (`pop`, `bad` shake) are tied to `G.pop`.
 - **Lives**: 3 per game. Third wrong pet ends that game for the day (ranked days only; past days are practice and can be retried).
 - **Scoring** (`scoreFor`): Score Attack = base (300/550/800) + speed bonus up to 200 − 50 per wrong pet − 75 per hint, minimum 50.
@@ -113,7 +115,7 @@ localStorage (per browser):
 | Key | Content |
 |---|---|
 | `purr:hist:<uid>` | `{ [date]: { level_easy, level_moderate, level_hard, time } }` result records |
-| `purr:g2:<uid>:<slot>:<date>` | saved in-progress game |
+| `purr:g2:<uid>:<slot>:<date>` | saved in-progress game (`at` = time saved, `paused` = clock stopped) |
 | `purr:lost:<uid>:<slot>:<date>` | out-of-lives marker (ranked games only) |
 | `purr:settings`, `purr:seenHowTo` | preferences |
 | `purr:users`, `purr:me`, `purr:entries:<dayId>` | demo backend only |
@@ -177,8 +179,8 @@ Sign-in is anonymous, so treat every Firestore document written by another playe
 - The out-of-lives lock and local history live only in the browser; Firestore's create-only entry is what
   actually prevents a second ranked result.
 - Demo mode (`?demo`) exposes `window.__game()` returning the live game state, for testing only.
-- In an embedded preview the page may report `document.hidden`, which auto-pauses the game; tests set
-  `__game().paused = false`. Board re-renders replace cell nodes, so re-query cells before each tap.
+- To test time spent away in `?demo`, move `__game().last` back (or the saved `at`, then reopen the game). Board re-renders
+  replace cell nodes, so re-query cells before each tap.
 
 ## Testing checklist for a gameplay change
 

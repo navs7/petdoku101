@@ -165,10 +165,18 @@ p { margin: 0; text-wrap: pretty; }
 .play { display: flex; flex-direction: column; min-height: 100dvh; padding: calc(env(safe-area-inset-top) + 10px) 12px calc(14px + env(safe-area-inset-bottom)); gap: 12px; }
 .bar { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; }
 .bar h2 { font-size: 1.1rem; font-weight: 800; line-height: 1.1; } .bar h2 small { display: block; font: 500 .78rem var(--body); color: var(--ink2); }
-.timer { font: 500 1.35rem var(--mono); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 8px; }
+/* the clock is also the pause button */
+.pausebtn { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 116px; min-height: 52px; padding: 4px 14px 4px 12px; border-radius: 16px; background: var(--accent); color: var(--accent-ink); box-shadow: 0 4px 0 var(--accent-d); }
+.pausebtn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--accent-d); }
+.pausebtn i { display: block; width: 24px; height: 24px; }
+.pausebtn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.pausebtn span { display: grid; justify-items: start; line-height: 1.1; }
+.pausebtn b { font: 500 1.25rem var(--mono); font-variant-numeric: tabular-nums; }
+.pausebtn small { font-weight: 700; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; }
+@media (max-width: 360px) { .pausebtn { min-width: 96px; gap: 6px; padding: 4px 10px 4px 8px; } .pausebtn i, .pausebtn svg { width: 20px; height: 20px; } .pausebtn b { font-size: 1.1rem; } }
 .stat-row { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; font-weight: 700; color: var(--ink2); padding: 0 4px; }
 .board-wrap { display: grid; place-items: center; }
-.board { --n: 8; --gap: 2px; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-auto-rows: 1fr; gap: var(--gap); padding: 5px; width: min(100%, 520px, calc(100dvh - 250px)); min-width: 280px; aspect-ratio: 1; border-radius: 18px; background: #fff; box-shadow: 0 1px 0 rgba(43,33,24,.06), 0 14px 30px -16px rgba(43,33,24,.45); margin: 0 auto; }
+.board { --n: 8; --gap: 2px; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-auto-rows: 1fr; gap: var(--gap); padding: 5px; width: min(100%, 520px, calc(100dvh - 258px)); min-width: 280px; aspect-ratio: 1; border-radius: 18px; background: #fff; box-shadow: 0 1px 0 rgba(43,33,24,.06), 0 14px 30px -16px rgba(43,33,24,.45); margin: 0 auto; }
 /* paused: hide the whole puzzle, colours included, so it cannot be studied while the clock is stopped */
 .board.paused .cell { visibility: hidden; }
 .cell { position: relative; display: grid; place-items: center; border-radius: clamp(4px, 1.4vw, 8px); transition: transform .12s var(--ease), filter .15s; overflow: hidden; }

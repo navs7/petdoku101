@@ -7,11 +7,11 @@ Mobile-first logic puzzle in the style of Meowdoku / Queens. Place one pet in ev
 - exactly **one pet per colour region**, **one per row** and **one per column**
 - pets **can't touch**, not even diagonally
 - tap once for a white ✕ note (tap again to remove it); **double-tap to place a pet**. A right pet stays, a wrong one becomes a red ✕. Both are final; Undo and Clear only remove white ✕ notes
-- **Hint** shows the next single logical step on the board (cross out these squares, or the one square left for a pet) with an Apply button. It never guesses and never shows more than one pet. On Easy, Moderate and 8×8 Time Attack boards the hints stick to steps you can see on the board (from 22 November 2026; older boards may still need a look-ahead step). Crossing out around pets you already placed is free; other hints cost 75 points in Score Attack or 30 seconds in Time Attack, charged at most once per pet. `npm test` solves all 1,460 puzzles with hints alone to check every step is sound
+- **Hint** shows the next single logical step on the board (cross out these squares, or the one square left for a pet) with an Apply button. It never guesses and never shows more than one pet. On Easy, Moderate and 8×8 Time Attack boards the hints stick to steps you can see on the board (from 22 November 2026; older boards may still need a look-ahead step). Crossing out around pets you already placed is free; other hints cost 75 points in Score Attack or 30 seconds in Time Attack, charged at most once per pet. `npm test` solves every stored puzzle with hints alone to check each step is sound
 - the back gesture/button steps back inside the app (game, sheet, tab) instead of leaving it
 - **only you stop the clock**: the large timer button at the top pauses and resumes, and pausing hides the whole board. Opening Rules or going Back also stops it. Switching apps, locking the phone, closing the app or reading a hint does not: that time counts
 - you have **3 lives**: each wrong pet costs one, and losing all three ends that game for the day (no leaderboard entry; past days can be retried as practice)
-- a seven-slide **how-to** opens on first launch: the three placement rules, three lives, tap controls, the two daily modes (Score Attack and Time Attack) and hints with their cost in each mode
+- a seven-slide **how-to** opens on first launch: the three placement rules, three lives, tap controls, the two daily modes (Score Attack and Time Attack, including that the clock keeps running until you pause) and hints with their cost in each mode
 
 Everyone gets the same board each day.
 
@@ -26,7 +26,7 @@ Everyone gets the same board each day.
 - Boards come from a seeded generator (`public/js/puzzle.js`) and every one has a unique solution. They are pre-built into `public/puzzles.json` with `npm run build:puzzles`, and `npm test` verifies all of them (365 × Easy, Moderate, Hard and Time Attack, plus the 83 older boards kept for 1 to 21 November 2026).
 - **Levels differ by the reasoning they need, not only by size.** `public/js/grade.js` solves each candidate board and the generator keeps trying seeds until a board fits its level:
   - **Easy** and **Moderate** can be solved by eye: every step is something you can see on the board, never "what would happen if a pet went here". The visible steps are (1) a colour, row or column with one square left, so the pet goes there; (2) a colour whose open squares all sit in one row or column, so the rest of that line is out; (3) a row or column whose open squares are all one colour, so the rest of that colour is out.
-  - **Easy**: steps 1 and 2 only, with at most two of step 2 and at most one of them before the first pet. About half the Easy boards are a chain of step 1 alone.
+  - **Easy**: steps 1 and 2 only, with at most two of step 2 and at most one of them before the first pet. 220 of the 365 Easy boards are a chain of step 1 alone.
   - **Moderate**: steps 1 to 3, needing three to eight of steps 2 and 3.
   - **Hard**: needs look-ahead and two or three colours locked into as many rows or columns.
   - Grading started on 21 November 2026 and the by-eye rule for Easy and Moderate on 22 November; earlier days keep the boards they were played on.

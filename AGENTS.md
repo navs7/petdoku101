@@ -41,6 +41,7 @@ results are rejected by the old rules.
 | `public/js/firebase-config.js` | Public web config and the App Check site key (both public by design; `firestore.rules` and App Check protect the data) |
 | `public/css/app.css` | All styles; colour tokens on `:root`, dark mode via `prefers-color-scheme` |
 | `public/puzzles.json` | Pre-built boards: `easy`, `moderate`, `hard`, `time`, 365 each (`BANK_SETS`); `old.<set>.<puzzle number>` holds boards of earlier days that were played on an older set (1 to 21 Nov 2026) |
+| `scripts/serve.js` | The local static server behind `npm run dev` |
 | `scripts/build-puzzles.js` | Writes `puzzles.json` |
 | `scripts/verify-puzzles.js` | Checks every stored board: size, unique solution, matches the seeded generator, inside its difficulty band |
 | `scripts/verify-hints.js` | Solves every board using hints only; fails on any unsound step |
@@ -186,7 +187,8 @@ Sign-in is anonymous, so treat every Firestore document written by another playe
 
 1. `npm test` (or at least `node scripts/verify-hints.js` when boards are unchanged); `npm run test:rules` if rules or submitted fields changed.
 2. In `?demo` at phone width: play a board to a win, lose one on purpose, resume a saved game,
-   open the leaderboard for that game, share from the result sheet and from the home card.
+   open the leaderboard for that game, share from the result sheet and from the home card. If the clock or saved games
+   changed, check that time away counts while running and does not while paused, including after a page reload.
 3. Check a legacy day (before 21 Nov 2026) still shows its old result under the right level.
 4. If rules changed, deploy them with hosting and confirm a real solve reaches the leaderboard.
 

@@ -446,8 +446,27 @@ function praise(i) {
   wrap.append(el);
   const half = el.offsetWidth / 2 + 6;
   el.style.left = Math.min(Math.max(c.left - w.left + c.width / 2, half), w.width - half) + 'px';
-  el.style.top = c.top - w.top + c.height / 2 + 'px';
+  const y = c.top - w.top + c.height / 2;
+  el.style.top = y + 'px';
+  el.classList.toggle('below', y < 50); // top row: show it under the tile, clear of the counters above
   setTimeout(() => el.remove(), 1100);
+}
+// A correct find: the tile flashes, a ring spreads and sparks fly out. It is drawn over the board, not in
+// the cell, because the next tap redraws every cell. Under 0.7 s, never takes taps; seasons change the sparks.
+const SPARK = {
+  star: '<path d="M10 1l2.65 5.9 6.45.7-4.8 4.35 1.3 6.35L10 15.1l-5.6 3.2 1.3-6.35-4.8-4.35 6.45-.7Z"/>',
+  christmas: '<path class="ink" d="M10 1v18M2.2 5.5l15.6 9M2.2 14.5l15.6-9"/><path d="M10 1v18M2.2 5.5l15.6 9M2.2 14.5l15.6-9"/>', // snowflake, dark edge under it
+  newyear: '<rect x="6" y="2" width="8" height="16" rx="2"/>',       // confetti
+};
+function sparkle(i) {
+  const wrap = $('.board-wrap'), cell = $('.cell[data-i="' + i + '"]'); if (!wrap || !cell) return;
+  const el = document.createElement('div'), shape = activeSeason() || 'star';
+  el.className = 'found ' + shape; el.setAttribute('aria-hidden', 'true');
+  wrap.append(el);
+  const o = el.getBoundingClientRect(), c = cell.getBoundingClientRect(), size = c.width, reach = Math.max(size, 44); // small tiles still get a visible burst
+  const sparks = Array.from({ length: 8 }, (_, k) => { const a = (k + .5) * Math.PI / 4, d = reach * (k % 2 ? 1.4 : 1.05); return `<svg class="spark" viewBox="0 0 20 20" style="--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d)}px">${SPARK[shape]}</svg>`; }).join('');
+  el.innerHTML = `<div class="spot" style="left:${c.left - o.left + size / 2}px;top:${c.top - o.top + c.height / 2}px;--size:${size}px;--spark:${Math.round(reach * .45)}px"><i class="flash"></i><i class="ring"></i>${sparks}</div>`;
+  setTimeout(() => el.remove(), 700);
 }
 const COLORS = ['#E3B93F', '#E6A8C7', '#C45C8E', '#8E7BD0', '#4FB3A6', '#5B9BE0', '#7DBE5A', '#EE8A4C', '#E0645C', '#A79384'];
 function stopTimer() { clearInterval(timer); timer = null; }
@@ -546,6 +565,7 @@ function drawPause() {
   const wrap = $('.board-wrap'); if (!wrap) return;
   const p = G.paused;
   $('#bd').classList.toggle('paused', p); $('.pause')?.remove();
+  if (p) $$('.found, .praise').forEach((e) => e.remove()); // they would point at the hidden pet
   if (p) wrap.insertAdjacentHTML('beforeend', `<div class="pause"><button class="btn" data-act="resume">${ico(I.play, 'width="18" height="18" fill="currentColor"')}Resume</button></div>`);
   $('#pi').innerHTML = ico(p ? I.play : I.pause); $('#pl').textContent = p ? 'Resume' : 'Pause';
   $('#pb').setAttribute('aria-label', p ? 'Resume the game' : 'Pause the game');
@@ -590,7 +610,7 @@ function tap(i) {
     G.cells[i] = right ? 2 : 3; G.pop = i;
     if (right) buzz(12); else { G.mistakes++; buzz(60); }
     paint(); persist();
-    if (right && G.cells.filter((v) => v === 2).length < G.n) praise(i);
+    if (right && G.cells.filter((v) => v === 2).length < G.n) { sparkle(i); praise(i); } // the last pet gets the win wave instead
     if (G.mistakes >= LIVES) return gameOver();
     return checkWin();
   }

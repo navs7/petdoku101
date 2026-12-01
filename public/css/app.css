@@ -183,8 +183,9 @@ p { margin: 0; text-wrap: pretty; }
 .cell:active { transform: scale(.94); }
 .cell .cat { width: 100%; height: 100%; padding: 6%; }
 .cell .x { width: 66%; height: 66%; filter: drop-shadow(0 1px 0 rgba(0,0,0,.12)); }
-.cell.pop .cat { animation: pop .35s var(--ease); }
+.cell.pop .cat { animation: bounce-in .35s var(--ease); }
 @keyframes pop { 0% { transform: scale(.3) rotate(-12deg); } 60% { transform: scale(1.14) rotate(4deg); } }
+@keyframes bounce-in { 0% { transform: scale(.3) rotate(-12deg); } 55% { transform: scale(1.24) rotate(7deg); } 78% { transform: scale(.94) rotate(-3deg); } }
 .cell.bad { animation: shake .3s; }
 @keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 .cell.win { animation: wave .7s var(--ease) both; animation-delay: calc(var(--i) * 14ms); }
@@ -247,10 +248,31 @@ p { margin: 0; text-wrap: pretty; }
 .play .stat-row { margin-top: auto; }
 .play .tools { margin-bottom: auto; }
 
+/* correct find (sparkle in app.js). The layer reaches the screen edges and clips there, so sparks from an edge
+   tile never make the page scroll. */
+.found { position: absolute; inset: -48px -12px; overflow: hidden; pointer-events: none; z-index: 4; }
+.found .spot { position: absolute; width: 0; height: 0; }
+.found .flash, .found .ring { position: absolute; left: calc(var(--size) / -2); top: calc(var(--size) / -2); width: var(--size); height: var(--size); opacity: 0; }
+.found .flash { border-radius: 8px; background: #fff; animation: flash .35s ease-out forwards; }
+.found .ring { border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--gold); animation: ring .55s cubic-bezier(.15,.7,.4,1) forwards; }
+.found .spark { position: absolute; left: calc(var(--spark) / -2); top: calc(var(--spark) / -2); width: var(--spark); height: var(--spark); overflow: visible; fill: #FFD54A; stroke: #2B2118; stroke-width: 1.4; stroke-linejoin: round; opacity: 0; animation: spark .65s cubic-bezier(.15,.7,.4,1) forwards; }
+.found .spark:nth-of-type(even) { fill: #fff; }
+.found.christmas .spark { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
+.found.christmas .spark:nth-of-type(even) { stroke: #FFD54A; }
+.found.christmas .spark .ink { stroke: #1B4F72; stroke-width: 5.4; }
+.found.christmas .ring { box-shadow: 0 0 0 2px #2F8A52; }
+.found.newyear .spark:nth-of-type(4n+2) { fill: #8D63E6; } .found.newyear .spark:nth-of-type(4n) { fill: #FF6FA5; }
+@keyframes flash { 0% { opacity: .75; } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes ring { 0% { opacity: 1; transform: scale(.5); } 100% { opacity: 0; transform: scale(2.3); } }
+@keyframes spark { 0% { opacity: 1; transform: translate(0, 0) scale(.4); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(150deg) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .found { display: none; } }
+
 /* praise pop on a correct pet */
 .praise { position: absolute; z-index: 5; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; font-weight: 800; font-size: .95rem; color: #fff; background: #2f9e6e; padding: 5px 12px; border-radius: 99px; box-shadow: 0 6px 16px -6px rgba(0,0,0,.45); animation: praise 1.05s cubic-bezier(.2,.8,.2,1) forwards; }
-@keyframes praise { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 18% { opacity: 1; transform: translate(-50%, -80%) scale(1.08); } 70% { opacity: 1; transform: translate(-50%, -130%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -170%) scale(1); } }
-@media (prefers-reduced-motion: reduce) { .praise { animation: praiseFade 1.05s linear forwards; transform: translate(-50%, -100%); } @keyframes praiseFade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
+@keyframes praise { 0% { opacity: 0; transform: translate(-50%, -110%) scale(.6); } 18% { opacity: 1; transform: translate(-50%, -190%) scale(1.08); } 70% { opacity: 1; transform: translate(-50%, -235%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -275%) scale(1); } }
+.praise.below { animation-name: praise-below; }
+@keyframes praise-below { 0% { opacity: 0; transform: translate(-50%, 10%) scale(.6); } 18% { opacity: 1; transform: translate(-50%, 90%) scale(1.08); } 70% { opacity: 1; transform: translate(-50%, 135%) scale(1); } 100% { opacity: 0; transform: translate(-50%, 175%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .praise, .praise.below { animation: praiseFade 1.05s linear forwards; transform: translate(-50%, -190%); } .praise.below { transform: translate(-50%, 90%); } @keyframes praiseFade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
 /* hint walkthrough */
 .sw { display: inline-block; width: .8em; height: .8em; border-radius: 3px; margin-right: 4px; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
 

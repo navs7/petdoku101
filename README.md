@@ -6,7 +6,7 @@ Mobile-first logic puzzle in the style of Meowdoku / Queens. Place one pet in ev
 
 - exactly **one pet per colour region**, **one per row** and **one per column**
 - pets **can't touch**, not even diagonally
-- tap once for a white ✕ note (tap again to remove it); **double-tap to place a pet**. A right pet stays, a wrong one becomes a red ✕. Both are final; Undo and Clear only remove white ✕ notes
+- tap once for a white ✕ note (tap again to remove it); **double-tap to place a pet**. A right pet stays (it bounces in with a flash, a ring, flying sparks and a word of praise; the sparks become snowflakes or confetti in the seasonal themes, and the last pet gets the win wave instead), a wrong one becomes a red ✕. Both are final; Undo and Clear only remove white ✕ notes
 - **Hint** shows the next single logical step on the board (cross out these squares, or the one square left for a pet) with an Apply button. It never guesses and never shows more than one pet. On Easy, Moderate and 8×8 Time Attack boards the hints stick to steps you can see on the board (from 22 November 2026; older boards may still need a look-ahead step). Crossing out around pets you already placed is free; other hints cost 75 points in Score Attack or 30 seconds in Time Attack, charged at most once per pet. `npm test` solves every stored puzzle with hints alone to check each step is sound
 - the back gesture/button steps back inside the app (game, sheet, tab) instead of leaving it
 - **only you stop the clock**: the large timer button at the top pauses and resumes, and pausing hides the whole board. Opening Rules or going Back also stops it. Switching apps, locking the phone, closing the app or reading a hint does not: that time counts

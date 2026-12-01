@@ -69,7 +69,9 @@ results are rejected by the old rules.
   `tick()` counts `Date.now()` differences, so frozen or closed pages still count; saves carry `at` and `paused`, and `startGame` adds the
   gap to a save with `paused: false`. Call `tick()` before changing `G.paused` or finishing a game. `G.ms` is capped at 86,400,000 (rules).
   `.board.paused` hides every cell, colours included.
-- `paint()` redraws every cell, so one-off animations (`pop`, `bad` shake) are tied to `G.pop`.
+- `paint()` redraws every cell, so one-off animations (`pop`, `bad` shake) are tied to `G.pop`. Anything longer or larger than a cell is
+  an overlay in `.board-wrap` (`sparkle`, `praise`): under 0.7 s for the sparks, no pointer events, removed when done and on pause.
+  Only a pet the player places gets them, not a hint-placed one and not the last pet.
 - **Lives**: 3 per game. Third wrong pet ends that game for the day (ranked days only; past days are practice and can be retried).
 - **Scoring** (`scoreFor`): Score Attack = base (300/550/800) + speed bonus up to 200 − 50 per wrong pet − 75 per hint, minimum 50.
   Time Attack = solve time + 15 s per wrong pet + 30 s per hint. Stars: Score Attack by wrong pets + hints (0 → 3, 1–2 → 2, else 1);

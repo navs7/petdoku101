@@ -38,7 +38,7 @@ results are rejected by the old rules.
 | `public/js/hints.js` | Pure hint engine (`nextHint`, `applyHint`); no DOM so scripts can test it |
 | `public/js/backend.js` | Two backends with one interface: local demo (localStorage) and Firebase |
 | `public/js/pets.js` | SVG sprite for the nine animals (`dressPets` redraws it with accessories) |
-| `public/js/season.js` | Seasonal themes: calendar (`seasonFor`), pet accessories, decoration layer, solve shower |
+| `public/js/season.js` | Seasonal themes: calendar (`seasonFor`), pet accessories, decoration layer; also the solve shower (`celebrate`, all year) |
 | `public/js/firebase-config.js` | Public web config and the App Check site key (both public by design; `firestore.rules` and App Check protect the data) |
 | `public/css/app.css` | All styles; colour tokens on `:root`, dark mode via `prefers-color-scheme` |
 | `public/puzzles.json` | Pre-built boards: `easy`, `moderate`, `hard`, `time`, 365 each (`BANK_SETS`); `old.<set>.<puzzle number>` holds boards of earlier days that were played on an older set (1 to 21 Nov 2026) |
@@ -72,6 +72,10 @@ results are rejected by the old rules.
 - `paint()` redraws every cell, so one-off animations (`pop`, `bad` shake) are tied to `G.pop`. Anything longer or larger than a cell is
   an overlay in `.board-wrap` (`sparkle`, `praise`): under 0.7 s for the sparks, no pointer events, removed when done and on pause.
   Only a pet the player places gets them, not a hint-placed one and not the last pet.
+- **Finale** (`finale` in `app.js`): once `G.done` nothing repaints the board, so the solve animations live in the cells (ripple, hopping
+  pets) plus a badge and `celebrate()`. Delays scale with board size to finish within `FINALE_MS` (1600), when the result sheet opens
+  (timed from the solve, so the leaderboard write is not added on top). The badge goes when the sheet opens; `go()` removes a shower
+  still in flight.
 - **Lives**: 3 per game. Third wrong pet ends that game for the day (ranked days only; past days are practice and can be retried).
 - **Scoring** (`scoreFor`): Score Attack = base (300/550/800) + speed bonus up to 200 − 50 per wrong pet − 75 per hint, minimum 50.
   Time Attack = solve time + 15 s per wrong pet + 30 s per hint. Stars: Score Attack by wrong pets + hints (0 → 3, 1–2 → 2, else 1);
@@ -123,7 +127,7 @@ results are rejected by the old rules.
   `FIT`; shapes must stay inside the 64×64 box (symbols clip). A new animal needs a `FIT` entry.
 - Performance rules (owner's requirement: no heavier loading or play): no images, fonts or libraries; one decoration layer outside `#app`
   with transform and opacity animations only; hidden while a board is open (`body.playing`); it stops above `.nav` because of that bar's
-  `backdrop-filter`; no animation inside board cells (`paint()` would restart it); off under `prefers-reduced-motion`.
+  `backdrop-filter`; no animation inside board cells during play (`paint()` would restart it); off under `prefers-reduced-motion`.
 
 ## Storage
 

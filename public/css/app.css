@@ -188,8 +188,14 @@ p { margin: 0; text-wrap: pretty; }
 @keyframes bounce-in { 0% { transform: scale(.3) rotate(-12deg); } 55% { transform: scale(1.24) rotate(7deg); } 78% { transform: scale(.94) rotate(-3deg); } }
 .cell.bad { animation: shake .3s; }
 @keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-.cell.win { animation: wave .7s var(--ease) both; animation-delay: calc(var(--i) * 14ms); }
+/* solved board (finale in app.js): every keyframe ends at rest */
+.cell.win { animation: wave .5s var(--ease) var(--d, 0s) both; }
 @keyframes wave { 40% { transform: translateY(-8px) scale(1.08); } }
+.board.solved .cell.hero { overflow: visible; z-index: 2; }
+.cell.hero .cat { animation: hop .5s ease-out var(--h) 1; }
+@keyframes hop { 30% { transform: translateY(-34%) scale(1.35) rotate(-12deg); } 55% { transform: translateY(0) scale(1.05, .9); } 76% { transform: translateY(-14%) scale(1.12) rotate(9deg); } }
+.solved-tag { position: absolute; left: 50%; top: -6px; transform: translate(-50%, -100%); z-index: 5; pointer-events: none; white-space: nowrap; padding: 8px 20px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font: 800 1.25rem var(--display); box-shadow: 0 4px 0 var(--accent-d); animation: tag-in .5s var(--ease) .2s backwards; }
+@keyframes tag-in { 0% { opacity: 0; transform: translate(-50%, -40%) scale(.3) rotate(-8deg); } 65% { opacity: 1; transform: translate(-50%, -108%) scale(1.14) rotate(3deg); } }
 .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .tool { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border-radius: 16px; font-size: .74rem; font-weight: 700; background: var(--card); box-shadow: 0 0 0 1.5px var(--line), 0 3px 0 var(--line); position: relative; min-height: 56px; }
 .tool:active { transform: translateY(2px); box-shadow: 0 0 0 1.5px var(--line); }
@@ -380,5 +386,6 @@ body.playing .fx { display: none; }
 .burst { position: fixed; left: 50%; top: 45%; pointer-events: none; z-index: 30; }
 .burst i { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(43,33,24,.25); opacity: 0; animation: burst 1.5s cubic-bezier(.15,.7,.4,1) var(--w) forwards; }
 .burst.newyear i { height: 14px; border-radius: 2px; }
+.burst.plain i { width: 15px; height: 15px; border-radius: 0; clip-path: polygon(50% 0, 63% 33%, 100% 36%, 71% 59%, 81% 96%, 50% 75%, 19% 96%, 29% 59%, 0 36%, 37% 33%); }
 @keyframes burst { 0% { transform: translate3d(0, 0, 0) scale(.4); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate3d(var(--dx), calc(var(--dy) + 90px), 0) rotate(300deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fx i, .fx b, .burst { display: none; } .lights u { animation: none; } }

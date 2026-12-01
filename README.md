@@ -6,8 +6,9 @@ Mobile-first logic puzzle in the style of Meowdoku / Queens. Place one pet in ev
 
 - exactly **one pet per colour region**, **one per row** and **one per column**
 - pets **can't touch**, not even diagonally
-- tap once for a white ✕ note (tap again to remove it); **double-tap to place a pet**. A right pet stays (it bounces in with a flash, a ring, flying sparks and a word of praise; the sparks become snowflakes or confetti in the seasonal themes, and the last pet gets the win wave instead), a wrong one becomes a red ✕. Both are final; Undo and Clear only remove white ✕ notes
+- tap once for a white ✕ note (tap again to remove it); **double-tap to place a pet**. A right pet stays (it bounces in with a flash, a ring, flying sparks and a word of praise; the sparks become snowflakes or confetti in the seasonal themes, and the last pet starts the finale instead), a wrong one becomes a red ✕. Both are final; Undo and Clear only remove white ✕ notes
 - **Hint** shows the next single logical step on the board (cross out these squares, or the one square left for a pet) with an Apply button. It never guesses and never shows more than one pet. On Easy, Moderate and 8×8 Time Attack boards the hints stick to steps you can see on the board (from 22 November 2026; older boards may still need a look-ahead step). Crossing out around pets you already placed is free; other hints cost 75 points in Score Attack or 30 seconds in Time Attack, charged at most once per pet. `npm test` solves every stored puzzle with hints alone to check each step is sound
+- **solving a board** sets off a short finale: the board ripples from corner to corner, the pets hop row by row, a "Puzzle solved!" badge drops in and a shower bursts; the result sheet opens 1.6 seconds after the last pet (later only if saving to the leaderboard takes longer)
 - the back gesture/button steps back inside the app (game, sheet, tab) instead of leaving it
 - **only you stop the clock**: the large timer button at the top pauses and resumes, and pausing hides the whole board. Opening Rules or going Back also stops it. Switching apps, locking the phone, closing the app or reading a hint does not: that time counts
 - you have **3 lives**: each wrong pet costs one, and losing all three ends that game for the day (no leaderboard entry; past days can be retried as practice)
@@ -26,7 +27,7 @@ Everyone gets the same board each day.
 - **Seasonal themes**, by the player's local date, every year:
   - **Christmas, 15 to 27 December**: red and green colours, every pet in a Santa hat and green scarf, falling snow and a string of lights, "Merry Christmas" on the home screen.
   - **New Year, 28 December to 5 January**: purple and gold colours, every pet in a party hat and bow tie, confetti and fireworks, "Happy New Year" with the year on the home screen.
-  - A solved board gets a short shower of snow or confetti. The moving decoration is hidden while a board is open, and switched off when the device asks for reduced motion. Puzzle colours do not change.
+  - The solve shower is snow or confetti instead of stars. The moving decoration is hidden while a board is open, and switched off when the device asks for reduced motion. Puzzle colours do not change.
   - Outside those dates the app looks as usual. To preview a theme on any day, add `?season=christmas`, `?season=newyear` or `?season=off` to the address.
 - Boards come from a seeded generator (`public/js/puzzle.js`) and every one has a unique solution. They are pre-built into `public/puzzles.json` with `npm run build:puzzles`, and `npm test` verifies all of them (365 × Easy, Moderate, Hard and Time Attack, plus the 83 older boards kept for 1 to 21 November 2026).
 - **Levels differ by the reasoning they need, not only by size.** `public/js/grade.js` solves each candidate board and the generator keeps trying seeds until a board fits its level:

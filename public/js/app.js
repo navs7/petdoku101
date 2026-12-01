@@ -199,6 +199,7 @@ function onboarding() {
 function go(tab) {
   stopTimer(); G = null; S.tab = tab; S.today = dateKey();
   refreshSeason(); document.body.classList.remove('playing');
+  $$('.burst').forEach((e) => e.remove()); // a solve shower must not follow the player off the board
   dropKind('game'); dropKind('hint');
   if (tab === 'home') dropKind('tab'); else if (!nav.layers.some((l) => l.kind === 'tab')) addLayer(() => go('home'), 'tab');
   const view = { home, cal, ranks, me }[tab]();
@@ -701,12 +702,29 @@ function gameOverSheet(mode, date, fromHome, practice, diff) {
   });
 }
 
+// A solved board: it ripples from corner to corner, the pets hop one row after another, a badge drops in
+// and a shower bursts. Delays are scaled to the board size, so every board finishes before the result
+// sheet opens FINALE_MS after the last pet.
+const FINALE_MS = 1600;
+function finale() {
+  const n = G.n;
+  $$('.found, .praise').forEach((e) => e.remove()); // the last find may still be celebrating
+  $('#bd').classList.add('solved');
+  $$('#bd .cell').forEach((c, i) => {
+    const r = (i / n) | 0;
+    c.classList.add('win'); c.style.setProperty('--d', ((r + (i % n)) / (2 * n - 2) * .45).toFixed(3) + 's');
+    if (G.cells[i] === 2) { c.classList.add('hero'); c.style.setProperty('--h', (.35 + r / (n - 1) * .6).toFixed(3) + 's'); }
+  });
+  $('.board-wrap').insertAdjacentHTML('beforeend', '<div class="solved-tag" role="status">Puzzle solved!</div>');
+  celebrate();
+}
+
 async function checkWin() {
   const placed = G.cells.filter((v) => v === 2).length;
   if (placed !== G.n) return;
   tick(); G.done = true; stopTimer(); paint();
-  $$('.cell').forEach((c) => c.classList.add('win'));
-  celebrate();
+  finale();
+  const solved = G, solvedAt = performance.now();
   localStorage.removeItem(gKey(G.mode, G.date, G.diff));
   const { mode, date, cfg, diff } = G, r = scoreFor(mode, cfg, G);
   const rec = { score: r.score, sortKey: r.sortKey, adj: r.adj, stars: r.stars, ms: Math.round(G.ms), mistakes: G.mistakes, hints: G.hints, level: G.level, practice: G.practice, ...(G.diff ? { diff: G.diff } : {}) };
@@ -717,7 +735,12 @@ async function checkWin() {
       S.me = await S.be.submit(`${date}_${slot(mode, diff)}`, { mode, date, level: G.level, ...(G.diff ? { diff: G.diff } : {}), score: r.score, sortKey: r.sortKey, adj: r.adj, ms: rec.ms, mistakes: rec.mistakes, hints: rec.hints, stars: r.stars, avatar: S.me.avatar || 0, at: Date.now() }, S.today);
     } catch (e) { toast(e.message === 'already' ? 'Already ranked for this puzzle' : 'Saved locally; could not reach the leaderboard'); }
   }
-  setTimeout(() => resultSheet(mode, date, rec, false, diff), 1100);
+  // not over another board, if the player has already left and opened one
+  setTimeout(() => {
+    if (G !== solved && inGame()) return;
+    $('.solved-tag')?.remove(); // closing the sheet shows the board again, with its counters
+    resultSheet(mode, date, rec, false, diff);
+  }, Math.max(0, FINALE_MS - (performance.now() - solvedAt)));
 }
 
 // ---------------- result + share ----------------

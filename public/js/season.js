@@ -2,8 +2,9 @@
 //   Christmas  15 to 27 December
 //   New Year   28 December to 5 January
 // A season changes colours (app.css, `data-season` on <html>), puts accessories on the pets (inside their
-// SVG symbols, so every pet in the app wears them) and adds one decoration layer. Outside the seasons
-// nothing here touches the page. Only applySeason and celebrate use the DOM, so scripts can import this file.
+// SVG symbols, so every pet in the app wears them) and adds one decoration layer. Outside the seasons the
+// only thing here that touches the page is celebrate, the shower on a solved board. Only applySeason and
+// celebrate use the DOM, so scripts can import this file.
 import { dressPets } from './pets.js';
 
 export const SEASONS = ['christmas', 'newyear'];
@@ -53,6 +54,7 @@ export function costume(season, i) {
 // ---- decoration layer ----
 const FESTIVE = ['#E8394B', '#F6C945', '#3FAE6A', '#4C8DE0'];
 const CONFETTI = ['#8F66E8', '#F6C945', '#E0527E', '#22B3A0'];
+const STARS = ['#F6C945', '#E8693A', '#5E9A6E', '#4C8DE0'];
 const many = (n, make) => Array.from({ length: n }, (_, k) => make(k)).join('');
 // A falling piece: spread across the width, each with its own speed, drift and head start.
 const piece = (k, n, extra = '') => `<i style="--x:${Math.round((k + .5) * 100 / n)}%;--s:${5 + (k * 3) % 5}px;--t:${9 + (k * 7) % 8}s;--w:-${(k * 53) % 90 / 10}s;--dx:${((k * 37) % 60) - 30}px;${extra}"></i>`;
@@ -80,13 +82,13 @@ export function applySeason(season) {
   return true;
 }
 
-// A short shower over a solved board; removes itself.
+// A short shower over a solved board, then removes itself: stars normally, snow or confetti in season.
 export function celebrate() {
-  if (!current) return;
-  const colours = current === 'christmas' ? ['#fff', '#fff', '#E8394B', '#3FAE6A'] : CONFETTI;
+  const style = current || 'plain';
+  const colours = style === 'christmas' ? ['#fff', '#fff', '#E8394B', '#3FAE6A'] : style === 'newyear' ? CONFETTI : STARS;
   const el = document.createElement('div');
-  el.className = `burst ${current}`; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = many(24, (k) => `<i style="--c:${colours[k % 4]};--dx:${Math.round(Math.cos(k * 2.4) * (50 + (k * 29) % 110))}px;--dy:${Math.round(Math.sin(k * 2.4) * (40 + (k * 17) % 90)) - 40}px;--w:${(k % 6) * 40}ms"></i>`);
+  el.className = `burst ${style}`; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = many(36, (k) => `<i style="--c:${colours[k % 4]};--dx:${Math.round(Math.cos(k * 2.4) * (50 + (k * 29) % 130))}px;--dy:${Math.round(Math.sin(k * 2.4) * (50 + (k * 17) % 130)) - 50}px;--w:${200 + (k % 6) * 45}ms"></i>`);
   document.body.append(el);
   setTimeout(() => el.remove(), 2200);
 }

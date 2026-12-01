@@ -1,5 +1,6 @@
 import { getPuzzle, configFor, DIFFS, levelFor, dateKey, parseKey, addDays, scoreFor, fmtTime } from './puzzle.js';
 import { ANIMALS, pet, mountSprite } from './pets.js';
+import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { nextHint, applyHint, unitCells } from './hints.js';
 import { createBackend, USERNAME_RE, ls } from './backend.js';
 
@@ -112,9 +113,15 @@ function sheet(html, onClose) {
   return el;
 }
 
+// Christmas / New Year look by today's date (season.js). Add ?season=christmas, newyear or off to the
+// address to preview one on any day.
+const SEASON_PREVIEW = new URLSearchParams(location.search).get('season');
+const refreshSeason = () => applySeason(SEASON_PREVIEW || seasonFor(S.today));
+
 // ---------------- boot ----------------
 async function boot() {
   mountSprite();
+  refreshSeason();
   app.innerHTML = `<div class="loader">${pet(0)}</div>`;
   S.be = await createBackend();
   try { S.me = await S.be.init(); } catch (e) {
@@ -135,6 +142,7 @@ async function boot() {
   // may close a background page, and catch the display up on the way back.
   document.addEventListener('visibilitychange', () => {
     S.today = dateKey();
+    refreshSeason();
     if (document.hidden) persist();
     else if (G) tick();
     else if (!inGame() && S.me) go(S.tab);
@@ -144,7 +152,7 @@ async function boot() {
 function untilMidnight() {
   const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
   const s = Math.floor((m - n) / 1000), p = (x) => String(x).padStart(2, '0');
-  if (dateKey() !== S.today) { S.today = dateKey(); if (!inGame() && S.me) go(S.tab); }
+  if (dateKey() !== S.today) { S.today = dateKey(); refreshSeason(); if (!inGame() && S.me) go(S.tab); }
   return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
 }
 
@@ -190,6 +198,7 @@ function onboarding() {
 // ---------------- shell + tabs ----------------
 function go(tab) {
   stopTimer(); G = null; S.tab = tab; S.today = dateKey();
+  refreshSeason(); document.body.classList.remove('playing');
   dropKind('game'); dropKind('hint');
   if (tab === 'home') dropKind('tab'); else if (!nav.layers.some((l) => l.kind === 'tab')) addLayer(() => go('home'), 'tab');
   const view = { home, cal, ranks, me }[tab]();
@@ -228,7 +237,7 @@ function home() {
   return {
     html: `<div class="top"><div class="brand">${pet(0)}Petdoku</div>
         <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span></div></div>
-      <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Puzzle ${lv} of 365</small><h1>Hi, @${esc(S.me.username)}</h1></div>
+      <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Puzzle ${lv} of 365</small><h1>Hi, @${esc(S.me.username)}</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
       <div class="cards">${levelCard}${timeCard}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${days.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i><em class="l ${anyLevel(d, H) ? 'on' : ''}"></em><em class="t ${H[d]?.time ? 'on' : ''}"></em></i></div>`).join('')}</div>
@@ -456,6 +465,7 @@ function tick() {
 }
 function startGame(mode, date, diff) {
   dropKind('game'); addLayer(quitGame, 'game');
+  document.body.classList.add('playing'); // hides the seasonal decoration while a board is open
   app.innerHTML = `<div class="loader">${pet(S.me.avatar || 0)}</div>`;
   setTimeout(async () => {
     const level = levelFor(date), cfg = configFor(mode, level, diff, date), p = await getPuzzle(mode, level, cfg), n = p.size;
@@ -676,6 +686,7 @@ async function checkWin() {
   if (placed !== G.n) return;
   tick(); G.done = true; stopTimer(); paint();
   $$('.cell').forEach((c) => c.classList.add('win'));
+  celebrate();
   localStorage.removeItem(gKey(G.mode, G.date, G.diff));
   const { mode, date, cfg, diff } = G, r = scoreFor(mode, cfg, G);
   const rec = { score: r.score, sortKey: r.sortKey, adj: r.adj, stars: r.stars, ms: Math.round(G.ms), mistakes: G.mistakes, hints: G.hints, level: G.level, practice: G.practice, ...(G.diff ? { diff: G.diff } : {}) };

@@ -331,3 +331,32 @@ p { margin: 0; text-wrap: pretty; }
 /* share sheet: the message as it will be pasted, and whether it was copied */
 .sharebox { margin: 10px 0 2px; padding: 14px; border-radius: 16px; background: var(--card); box-shadow: 0 0 0 1.5px var(--line); font: 500 .9rem/1.5 var(--body); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; max-height: 38dvh; overflow: auto; }
 .copynote.ok { color: var(--sage); font-weight: 700; }
+
+/* ---------- seasonal themes (season.js sets data-season on <html>) ---------- */
+/* Same weight as the dark-mode block above, so these win by coming later. Board colours never change. */
+:root[data-season="christmas"] { --paper: #F5F6F1; --paper2: #E6EDE4; --card: #FFFFFF; --ink: #22291F; --ink2: #55665A; --line: #D5DFD3; --accent: #C62F3B; --accent-d: #97202C; --accent-soft: #F8DADC; --sage: #2C7A4B; --sage-soft: #CFE7D6; --flake: #8DB9DA; }
+:root[data-season="newyear"] { --paper: #F7F4FC; --paper2: #EBE4F7; --card: #FFFFFF; --ink: #1F1838; --ink2: #5D5480; --line: #DDD3EF; --accent: #6B3FC4; --accent-d: #4C2A93; --accent-soft: #E6DBFA; --sage: #8A6100; --sage-soft: #F8E8B8; }
+@media (prefers-color-scheme: dark) {
+  :root[data-season="christmas"] { --paper: #0F1A14; --paper2: #16251C; --card: #1C2E23; --ink: #F3F1E7; --ink2: #A8BCAE; --line: #2D4337; --accent: #E04B57; --accent-d: #A62C38; --accent-soft: #45222A; --sage: #3F9463; --sage-soft: #1F3C2B; --flake: #fff; }
+  :root[data-season="newyear"] { --paper: #110E22; --paper2: #191532; --card: #221D40; --ink: #F4F1FF; --ink2: #B3AAD6; --line: #382F60; --accent: #8D63E6; --accent-d: #5F3DB0; --accent-soft: #32245C; --sage: #A87A12; --sage-soft: #3A2E16; }
+}
+.greet { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--ink); font: 800 .92rem var(--display); }
+
+/* One decoration layer over the menu screens: transform and opacity animations only, hidden while a board
+   is open, and stopping above the bottom bar so its blur is not redrawn every frame. */
+.fx { position: fixed; top: 0; bottom: calc(70px + env(safe-area-inset-bottom)); left: 50%; width: min(100%, 480px); transform: translateX(-50%); overflow: hidden; pointer-events: none; z-index: 4; }
+body.playing .fx { display: none; }
+.fx i { position: absolute; top: -16px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: var(--c, var(--flake)); opacity: .8; animation: fall var(--t) linear var(--w) infinite; }
+.fx.newyear i { height: calc(var(--s) * 1.7); border-radius: 2px; }
+@keyframes fall { to { transform: translate3d(var(--dx), 104vh, 0) rotate(320deg); } }
+.lights { position: absolute; top: env(safe-area-inset-top); left: 0; right: 0; display: flex; justify-content: space-around; border-top: 1.5px solid var(--sage); }
+.lights u { width: 6px; height: 9px; border-radius: 40% 40% 50% 50%; background: var(--c); animation: twinkle 1.2s ease-in-out var(--w) infinite alternate; }
+@keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+.fx b { position: absolute; width: 5px; height: 5px; border-radius: 50%; opacity: 0; box-shadow: 0 -26px, 18px -18px, 26px 0, 18px 18px, 0 26px, -18px 18px, -26px 0, -18px -18px; animation: firework 3.6s ease-out var(--w) infinite; }
+@keyframes firework { 0% { transform: scale(.15); opacity: 0; } 8% { opacity: .9; } 45% { transform: scale(1); opacity: 0; } 100% { transform: scale(1); opacity: 0; } }
+/* solved board: a one-off shower from the middle of the screen */
+.burst { position: fixed; left: 50%; top: 45%; pointer-events: none; z-index: 30; }
+.burst i { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(43,33,24,.25); opacity: 0; animation: burst 1.5s cubic-bezier(.15,.7,.4,1) var(--w) forwards; }
+.burst.newyear i { height: 14px; border-radius: 2px; }
+@keyframes burst { 0% { transform: translate3d(0, 0, 0) scale(.4); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate3d(var(--dx), calc(var(--dy) + 90px), 0) rotate(300deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fx i, .fx b, .burst { display: none; } .lights u { animation: none; } }

@@ -17,7 +17,7 @@ and column; pets may not touch, even diagonally. Every board has exactly one sol
 
 ```powershell
 npm run dev            # static server on http://localhost:5173 (add ?demo to use the offline localStorage backend)
-npm test               # verify-puzzles (about 11 minutes; add --full to the script to recheck every Hard board's earlier attempts) then verify-hints (seconds)
+npm test               # verify-season (instant), verify-puzzles (about 11 minutes; add --full to the script to recheck every Hard board's earlier attempts) then verify-hints (seconds)
 npm run test:rules     # firestore.rules against the emulator (Java 17+, uses firebase-tools@13 via npx)
 npm run build:puzzles  # regenerate public/puzzles.json (several minutes on worker threads; only when seeds, sizes or difficulty bands change)
 firebase deploy --project petdoku-101 --only hosting                   # both sites
@@ -37,7 +37,8 @@ results are rejected by the old rules.
 | `public/js/grade.js` | Difficulty grade of a board (`gradePuzzle`): solves it with the hint engine and counts the kinds of step needed; no DOM |
 | `public/js/hints.js` | Pure hint engine (`nextHint`, `applyHint`); no DOM so scripts can test it |
 | `public/js/backend.js` | Two backends with one interface: local demo (localStorage) and Firebase |
-| `public/js/pets.js` | SVG sprite for the nine animals |
+| `public/js/pets.js` | SVG sprite for the nine animals (`dressPets` redraws it with accessories) |
+| `public/js/season.js` | Seasonal themes: calendar (`seasonFor`), pet accessories, decoration layer, solve shower |
 | `public/js/firebase-config.js` | Public web config and the App Check site key (both public by design; `firestore.rules` and App Check protect the data) |
 | `public/css/app.css` | All styles; colour tokens on `:root`, dark mode via `prefers-color-scheme` |
 | `public/puzzles.json` | Pre-built boards: `easy`, `moderate`, `hard`, `time`, 365 each (`BANK_SETS`); `old.<set>.<puzzle number>` holds boards of earlier days that were played on an older set (1 to 21 Nov 2026) |
@@ -45,6 +46,7 @@ results are rejected by the old rules.
 | `scripts/build-puzzles.js` | Writes `puzzles.json` |
 | `scripts/verify-puzzles.js` | Checks every stored board: size, unique solution, matches the seeded generator, inside its difficulty band |
 | `scripts/verify-hints.js` | Solves every board using hints only; fails on any unsound step |
+| `scripts/verify-season.js` | Season boundary dates, greetings, an accessory for every pet |
 | `scripts/verify-rules.js` | Allowed/denied cases for `firestore.rules`, run inside the Firestore emulator |
 | `firestore.rules` | Username registry, profiles, create-only daily results |
 | `firebase.json` | `hosting` is an array (one entry per site); JS/CSS are served `no-cache` |
@@ -108,6 +110,18 @@ results are rejected by the old rules.
   clipboard on tap, then a sheet shows it with Share via… (only where `navigator.share` exists) and Copy message. One game per message. Score Attack without a `diff` (the home
   card's share icon) produces a summary of the day's three levels with a total.
 - **How-to** (`HOW` slides): seven slides; update the "Two puzzles every day" and hint slides when modes or costs change.
+
+## Seasons
+
+- Christmas 15 to 27 Dec, New Year 28 Dec to 5 Jan, every year, by today's local date (not the date of the puzzle being played).
+- `refreshSeason()` in `app.js` runs at boot, in `go()`, on visibility change and at midnight; `applySeason` returns early when nothing changes.
+  `?season=christmas|newyear|off` overrides the date for previews.
+- Colours: `:root[data-season]` token blocks at the end of `app.css` (light and dark). Board region colours never change.
+- Pets: accessories are drawn inside the `#pet-N` symbols, so every pet changes at once. Each animal has a hat and neck position in
+  `FIT`; shapes must stay inside the 64×64 box (symbols clip). A new animal needs a `FIT` entry.
+- Performance rules (owner's requirement: no heavier loading or play): no images, fonts or libraries; one decoration layer outside `#app`
+  with transform and opacity animations only; hidden while a board is open (`body.playing`); it stops above `.nav` because of that bar's
+  `backdrop-filter`; no animation inside board cells (`paint()` would restart it); off under `prefers-reduced-motion`.
 
 ## Storage
 

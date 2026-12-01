@@ -23,6 +23,11 @@ Everyone gets the same board each day.
 - While a leaderboard is loading, pets hop across a lane above a progress bar (shown only if the scores take longer than 150 ms; static when the device asks for reduced motion).
 - **Share**: tapping share copies the message to the clipboard straight away and opens a sheet showing it, with **Share via…** (the device share menu, where the browser has one) and **Copy message**. Every game shares its own result from its result sheet or out-of-lives sheet. The share icon on the Score Attack home card sends a summary of that day's three levels with the total; the one on the Time Attack card sends that result. The message is plain text with emoji: puzzle number and date, mode and board size, stars with score or time, solve time, hearts left, hints used (plus the time penalty in Time Attack), "Perfect run" for no wrong pets and no hints, and a link to the game.
 - **Calendar** runs from 1 November 2026; past days are playable as unranked practice.
+- **Seasonal themes**, by the player's local date, every year:
+  - **Christmas, 15 to 27 December**: red and green colours, every pet in a Santa hat and green scarf, falling snow and a string of lights, "Merry Christmas" on the home screen.
+  - **New Year, 28 December to 5 January**: purple and gold colours, every pet in a party hat and bow tie, confetti and fireworks, "Happy New Year" with the year on the home screen.
+  - A solved board gets a short shower of snow or confetti. The moving decoration is hidden while a board is open, and switched off when the device asks for reduced motion. Puzzle colours do not change.
+  - Outside those dates the app looks as usual. To preview a theme on any day, add `?season=christmas`, `?season=newyear` or `?season=off` to the address.
 - Boards come from a seeded generator (`public/js/puzzle.js`) and every one has a unique solution. They are pre-built into `public/puzzles.json` with `npm run build:puzzles`, and `npm test` verifies all of them (365 × Easy, Moderate, Hard and Time Attack, plus the 83 older boards kept for 1 to 21 November 2026).
 - **Levels differ by the reasoning they need, not only by size.** `public/js/grade.js` solves each candidate board and the generator keeps trying seeds until a board fits its level:
   - **Easy** and **Moderate** can be solved by eye: every step is something you can see on the board, never "what would happen if a pet went here". The visible steps are (1) a colour, row or column with one square left, so the pet goes there; (2) a colour whose open squares all sit in one row or column, so the rest of that line is out; (3) a row or column whose open squares are all one colour, so the rest of that colour is out.
@@ -37,7 +42,7 @@ Everyone gets the same board each day.
 
 ```powershell
 npm run dev      # http://localhost:5173  (add ?demo to the URL to force offline mode with localStorage)
-npm test         # verify every stored puzzle (unique, matches the generator, fits its level), then solve each one with hints only
+npm test         # check the season calendar, verify every stored puzzle (unique, matches the generator, fits its level), then solve each one with hints only
 ```
 
 ## Go online with Firebase

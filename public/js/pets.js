@@ -88,6 +88,11 @@ export function mountSprite() {
   s.innerHTML = ANIMALS.map((a, i) => `<symbol id="pet-${i}" viewBox="0 0 64 64">${a.svg()}</symbol>`).join('');
   document.body.prepend(s);
 }
+// Redraws the shared symbols with an accessory (seasonal themes), or plain when `extra` is null.
+// Every pet on the page uses these symbols, so they all change together.
+export function dressPets(extra) {
+  ANIMALS.forEach((a, i) => { const s = document.getElementById(`pet-${i}`); if (s) s.innerHTML = a.svg() + (extra ? extra(i) : ''); });
+}
 // i is the 0-based animal index
 export const pet = (i, cls = '') => {
   const n = Number.isInteger(i) && i >= 0 && i < ANIMALS.length ? i : 0; // i may come from another player's record

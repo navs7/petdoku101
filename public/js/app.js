@@ -449,6 +449,26 @@ function myGames() {
   }
   return by;
 }
+// Levels run on total points: level L starts at 400 x (L-1)^2 points.
+const RANKS = ['Pet Pal', 'Sniffer', 'Tracker', 'Puzzler', 'Whisker Pro', 'Pawster', 'Brain Cat', 'Grand Pet', 'Legend', 'Pet Master'];
+function badgeList(u, by, H) {
+  const all = Object.values(by).flat(), perfect = all.filter((r) => !r.mistakes && !r.hints).length;
+  const stars = all.reduce((t, r) => t + (r.stars || 0), 0), solved = u.solved || 0, best = u.bestStreak || 0;
+  const fullDay = Math.max(0, ...Object.values(H).map((d) => Object.values(d).filter((r) => r && !r.practice).length));
+  return [ // emoji, name, how to earn, progress, goal
+    ['🐾', 'First paw', 'Solve your first puzzle', solved, 1],
+    ['🔥', 'On fire', 'Reach a 3-day streak', best, 3],
+    ['📅', 'Week warrior', 'Reach a 7-day streak', best, 7],
+    ['✨', 'Spotless', 'Solve a board with no wrong pets and no hints', perfect, 1],
+    ['💎', 'Flawless five', 'Five spotless solves', perfect, 5],
+    ['⚡', 'Lightning', 'Solve any board in under 60 seconds', all.some((r) => r.ms < 60000) ? 1 : 0, 1],
+    ['🏔️', 'Hard hitter', 'Solve a Hard board', by.hard.length, 1],
+    ['⏱️', 'Time lord', 'Solve a Time Attack board', by.time.length, 1],
+    ['🎪', 'Full house', 'Play all four games in one day', fullDay, 4],
+    ['⭐', 'Star collector', 'Earn 30 stars', stars, 30],
+    ['🏆', 'Regular', 'Solve 25 puzzles', solved, 25],
+  ];
+}
 function me() {
   const u = S.me, by = myGames(), all = Object.values(by).flat();
   const perfect = all.filter((r) => !r.mistakes && !r.hints).length;
@@ -456,17 +476,27 @@ function me() {
   const row = (name, rs, best) => `<div class="rec"><b>${name}</b><span>${rs.length ? `${rs.length} played · ${best}` : 'not played yet'}</span></div>`;
   const best = (rs) => 'best ' + Math.max(...rs.map((r) => r.score)) + ' pts';
   const since = u.createdAt ? `Playing since ${fmtDate(dateKey(new Date(u.createdAt)), { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
+  const H = hist(), xp = u.totalPoints || 0, lv = Math.floor(Math.sqrt(xp / 400)) + 1, from = 400 * (lv - 1) ** 2, span = 400 * (2 * lv - 1);
+  const pct = Math.round(((xp - from) / span) * 100);
+  const week = [...Array(7)].map((_, i) => addDays(S.today, i - 6));
+  const badges = badgeList(u, by, H), seenKey = 'purr:badges:' + u.uid, seen = ls.get(seenKey, []);
+  const got = badges.filter((b) => b[3] >= b[4]);
+  ls.set(seenKey, got.map((b) => b[1]));
   return {
-    html: `<div class="me-head">${pet(u.avatar || 0)}<div><h1>@${esc(u.username)}</h1><p class="sub">${S.be.mode === 'firebase' ? 'Playing online' : 'Demo mode · this device only'}${since ? ' · ' + since : ''}</p></div></div>
+    html: `<div class="hero"><div class="ring" style="--p:${pct}"><div class="in">${pet(u.avatar || 0)}</div><em>Lv ${lv}</em></div>
+        <div><h1>@${esc(u.username)}</h1><p class="rank">${RANKS[Math.min(lv - 1, RANKS.length - 1)]}</p><p class="sub">${xp - from} / ${span} to level ${lv + 1}</p></div></div>
+      <div class="flame"><div class="fl"><i>🔥</i><div><b>${u.streak || 0}</b><span>day streak</span></div><div class="bs"><b>${u.bestStreak || 0}</b><span>best</span></div></div>
+        <div class="wk">${week.map((k) => { const n = Object.values(H[k] || {}).filter(Boolean).length; return `<div class="${n ? 'on' : ''} ${k === S.today ? 'td' : ''}"><i>${n ? '🐾' : ''}</i><span>${parseKey(k).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></div>`; }).join('')}</div></div>
+      <div class="opt"><b>Badges · ${got.length} of ${badges.length}</b>
+        <div class="bdgs">${badges.map(([e, n, d, p, g]) => `<div class="bdg ${p >= g ? 'on' + (seen.includes(n) ? '' : ' new') : ''}"><i>${p >= g ? e : '🔒'}</i><b>${n}</b><span>${p >= g ? d : Math.min(p, g) + ' of ' + g + ' · ' + d}</span></div>`).join('')}</div></div>
       <div class="stats">
-        <div class="stat"><b>${u.streak || 0}</b><span>Day streak</span></div><div class="stat"><b>${u.bestStreak || 0}</b><span>Best streak</span></div>
-        <div class="stat"><b>${u.solved || 0}</b><span>Puzzles solved</span></div><div class="stat"><b>${u.totalPoints || 0}</b><span>Total points</span></div>
-        <div class="stat"><b>${perfect}</b><span>Perfect solves</span></div><div class="stat"><b>${avg}</b><span>Average solve time</span></div>
+        <div class="stat"><b>${u.solved || 0}</b><span>Puzzles solved</span></div><div class="stat"><b>${xp}</b><span>Total points</span></div>
+        <div class="stat"><b>${perfect}</b><span>Spotless solves</span></div><div class="stat"><b>${avg}</b><span>Average solve time</span></div>
       </div>
       <div class="opt recs"><b>By game</b>
         ${LEVELS.map((k) => row(DIFFS[k].name, by[k], by[k].length && best(by[k]))).join('')}
         ${row('Time Attack', by.time, by.time.length && 'best ' + fmtTime(Math.min(...by.time.map((r) => r.adj))))}
-        <p class="sub">${u.lastDate ? 'Last ranked game: ' + fmtDate(u.lastDate, { weekday: 'short', day: 'numeric', month: 'short' }) + '. ' : ''}Perfect means no wrong pets and no hints. By-game figures cover ranked games saved on this device.</p>
+        <p class="sub">${since ? since + '. ' : ''}Spotless means no wrong pets and no hints. Badge and by-game figures use ranked games saved on this device.</p>
       </div>
       <div class="set">
         <div class="opt"><b>Your pet</b><div class="avatars" id="av">${ANIMALS.map((c, i) => `<button class="avatar" aria-label="${c.n}" aria-pressed="${i === (u.avatar || 0)}" data-i="${i}">${pet(i)}</button>`).join('')}</div></div>

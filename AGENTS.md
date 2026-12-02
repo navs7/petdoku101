@@ -110,6 +110,7 @@ results are rejected by the old rules.
 - **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar. `load()` shows it
   only if the fetch takes longer than 150 ms, and a token guards against stale responses. Static under
   `prefers-reduced-motion`.
+- **Me** (`me`): level ring from `totalPoints` (`RANKS`), streak flame and 7-day strip, badges (`badgeList`: add one by adding a row; "New!" is tracked in `purr:badges:<uid>`), stat tiles, by-game list. Badge and by-game figures come from `hist()` (ranked only, via `myGames`), so they depend on local history (`restoreHist` after a sign-in).
 - **Result sheet** (`resultSheet`): a "Keep your progress" box for unlinked players until `SAVE_PROMO_END` (9 Dec 2026), stars with a one-line explanation (`starNote`), hearts, three facts
   (score or final time, solve time, hints used), rank, Share, See leaderboard, Other levels (Score Attack), Done.
 - **Share** (`share` → `copyText` + sheet; `shareText(date, mode, diff)` builds the text): the message is copied to the

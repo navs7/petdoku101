@@ -502,10 +502,10 @@ function me() {
         <div class="wk">${week.map((k) => { const n = Object.values(H[k] || {}).filter(Boolean).length; return `<div class="${n ? 'on' : ''} ${k === S.today ? 'td' : ''}"><i>${n ? '🐾' : ''}</i><span>${parseKey(k).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></div>`; }).join('')}</div></div>
       <div class="opt"><b>Badges · ${got.length} of ${badges.length}</b>
         <div class="bdgs">${badges.map(([e, n, d, p, g]) => `<button class="bdg ${p >= g ? 'on' + (seen.includes(n) ? '' : ' new') : ''}" data-bdg="${esc(n + ': ' + (p >= g ? d + ' (earned)' : d + ' · ' + Math.min(p, g) + ' of ' + g))}"><i>${e}</i><span>${n}</span></button>`).join('')}</div></div>
-      <div class="stats">
+      <div class="opt statsec"><b>Your stats</b><div class="stats">
         <div class="stat"><b>${u.solved || 0}</b><span>Puzzles solved</span></div><div class="stat"><b>${xp.toLocaleString()}</b><span>Total points</span></div>
         <div class="stat"><b>${perfect}</b><span>Spotless solves</span></div><div class="stat"><b>${avg}</b><span>Average solve time</span></div>
-      </div>
+      </div></div>
       <p class="sub note">${since ? since + '. ' : ''}Spotless means no wrong pets and no hints. Badges use ranked games saved on this device. Tap a badge for details.</p>
       <div class="set">
         <div class="opt"><b>Your pet</b><div class="avatars" id="av">${ANIMALS.map((c, i) => `<button class="avatar" aria-label="${c.n}" aria-pressed="${i === (u.avatar || 0)}" data-i="${i}">${pet(i)}</button>`).join('')}</div></div>

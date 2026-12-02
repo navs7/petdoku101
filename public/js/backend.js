@@ -61,6 +61,7 @@ function localBackend() {
       return u[me];
     },
     async board(dayId) { return Object.values(ls.get('purr:entries:' + dayId, {})).map(cleanEntry).sort((a, b) => a.sortKey - b.sortKey).slice(0, 50); },
+    async points(uids) { const u = users(); return Object.fromEntries(uids.filter((k) => u[k]).map((k) => [k, u[k].totalPoints || 0])); },
     async season() { return Object.values(users()).map(cleanUser).sort((a, b) => b.totalPoints - a.totalPoints).slice(0, 50); },
     async signOut() { ls.set('purr:me', null); me = null; },
   };
@@ -140,6 +141,15 @@ async function firebaseBackend() {
     async board(dayId) {
       const q = F.query(F.collection(db, 'days', dayId, 'entries'), F.orderBy('sortKey'), F.limit(50));
       return (await F.getDocs(q)).docs.map((d) => cleanEntry(d.data()));
+    },
+    // totalPoints for a list of players (Firestore 'in' takes 30 ids at a time), to show their level
+    async points(uids) {
+      const out = {}, ids = [...new Set(uids)].filter(Boolean);
+      for (let i = 0; i < ids.length; i += 30) {
+        const q = F.query(F.collection(db, 'users'), F.where(F.documentId(), 'in', ids.slice(i, i + 30)));
+        (await F.getDocs(q)).docs.forEach((d) => { out[d.id] = cleanUser(d.data()).totalPoints; });
+      }
+      return out;
     },
     async season() {
       const q = F.query(F.collection(db, 'users'), F.orderBy('totalPoints', 'desc'), F.limit(50));

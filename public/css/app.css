@@ -389,3 +389,7 @@ body.playing .fx { display: none; }
 .burst.plain i { width: 15px; height: 15px; border-radius: 0; clip-path: polygon(50% 0, 63% 33%, 100% 36%, 71% 59%, 81% 96%, 50% 75%, 19% 96%, 29% 59%, 0 36%, 37% 33%); }
 @keyframes burst { 0% { transform: translate3d(0, 0, 0) scale(.4); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate3d(var(--dx), calc(var(--dy) + 90px), 0) rotate(300deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fx i, .fx b, .burst { display: none; } .lights u { animation: none; } }
+
+.savebox{margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:var(--paper2);border:1px solid var(--line);text-align:left}
+.savebox p{margin:4px 0 10px;font-size:.88rem;opacity:.85}
+.savebox .btn{width:100%}

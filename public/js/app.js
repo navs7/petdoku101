@@ -36,6 +36,18 @@ const inGame = () => !!G || nav.layers.some((l) => l.kind === 'game'); // true w
 const hist = () => ls.get('purr:hist:' + (S.me?.uid || ''), {});
 const saveHist = (h) => ls.set('purr:hist:' + (S.me?.uid || ''), h);
 const IN_APP = 'Google sign-in does not work in this app. Open petdoku101.web.app in Chrome or Safari.';
+// Link this player to Google. `done` runs after a plain link; a Google account that already has a player switches to it.
+async function linkGoogle(done) {
+  try { await S.be.link(); toast('Progress saved to your Google account'); done(); }
+  catch (err) {
+    if (err.inapp) return toast(IN_APP, 6000);
+    if (!err.exists) return toast('Sign-in did not finish');
+    if (!confirm('That Google account already has a Petdoku player. Switch to it? Progress on this browser will not carry over.')) return;
+    try { const p = await S.be.signIn(); if (p) { S.me = p; await restoreHist(); go('home'); } else toast('No Petdoku player on that account'); } catch { toast('Sign-in did not finish'); }
+  }
+}
+// Until this date (the player's local date) the result sheet asks players who have not linked Google to do so.
+const SAVE_PROMO_END = '2026-12-09';
 // After a Google sign-in on a fresh browser: rebuild the local results history from the player's ranked results.
 async function restoreHist() {
   try {
@@ -447,16 +459,7 @@ function me() {
       el.addEventListener('click', async (e) => {
         const a = e.target.closest("[data-i]");
         if (e.target.closest('[data-how]')) return howTo();
-        if (e.target.closest('[data-link]')) {
-          try { await S.be.link(); toast('Progress saved to your Google account'); go('me'); }
-          catch (err) {
-            if (err.inapp) return toast(IN_APP, 6000);
-            if (!err.exists) return toast('Sign-in did not finish');
-            if (!confirm('That Google account already has a Petdoku player. Switch to it? Progress on this browser will not carry over.')) return;
-            try { const p = await S.be.signIn(); if (p) { S.me = p; await restoreHist(); go('home'); } else toast('No Petdoku player on that account'); } catch { toast('Sign-in did not finish'); }
-          }
-          return;
-        }
+        if (e.target.closest('[data-link]')) return linkGoogle(() => go('me'));
         if (a) { try { S.me = await S.be.setAvatar(+a.dataset.i); go('me'); } catch { toast('Could not save'); } }
         if (e.target.closest('[data-reset]') && confirm('Erase all demo data on this device?')) { localStorage.clear(); location.reload(); }
       });
@@ -790,6 +793,7 @@ async function resultSheet(mode, date, d, fromHome, diff) {
       <p class="sub">${mode === 'level' ? 'Score Attack · ' + lvlName(lvlCfg(date, diff, d)) : 'Time Attack'} · Puzzle ${d.level} · ${fmtDate(date)}${ranked ? '' : ' · practice'}</p>
       <div class="facts"><div><b>${mode === 'level' ? d.score : fmtTime(d.adj)}</b><span>${mode === 'level' ? 'points' : 'final time'}</span></div><div><b>${fmtTime(d.ms)}</b><span>solve time</span></div><div><b>${d.hints}</b><span>${d.hints === 1 ? 'hint used' : 'hints used'}</span></div></div>
       <p class="sub" id="rk">${ranked ? 'Checking your rank…' : ''}</p>
+      ${!fromHome && S.be.link && !S.be.linked() && S.today <= SAVE_PROMO_END ? '<div class="savebox"><b>Keep your progress</b><p>Your streak and results are lost if this browser clears its data. Sign in with Google to keep them.</p><button class="btn" data-save>Sign in with Google</button></div>' : ''}
       <div class="acts"><button class="btn" data-share>${ico(I.share, 'width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')}Share result</button>
         <button class="btn ghost" data-lb>See leaderboard</button>${mode === 'level' ? '<button class="btn ghost" data-more>Other levels</button>' : ''}<button class="btn ghost" data-close data-home>Done</button></div></div>`);
   s.addEventListener('click', (e) => {
@@ -797,6 +801,7 @@ async function resultSheet(mode, date, d, fromHome, diff) {
     if (e.target.closest('[data-lb]')) { s.remove(); S.rank.tab = mode; S.rank.date = date; if (diff) S.rank.diff = diff; go('ranks'); }
     if (e.target.closest('[data-more]')) { s.remove(); if (inGame()) go('home'); pickLevel(date); }
     if (e.target.closest('[data-home]')) go('home');
+    if (e.target.closest('[data-save]')) linkGoogle(() => $('.savebox')?.remove());
   });
   if (ranked) {
     try {

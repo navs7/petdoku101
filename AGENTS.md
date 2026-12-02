@@ -110,12 +110,12 @@ results are rejected by the old rules.
 - **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar. `load()` shows it
   only if the fetch takes longer than 150 ms, and a token guards against stale responses. Static under
   `prefers-reduced-motion`.
-- **Result sheet** (`resultSheet`): stars with a one-line explanation (`starNote`), hearts, three facts
+- **Result sheet** (`resultSheet`): a "Keep your progress" box for unlinked players until `SAVE_PROMO_END` (9 Dec 2026), stars with a one-line explanation (`starNote`), hearts, three facts
   (score or final time, solve time, hints used), rank, Share, See leaderboard, Other levels (Score Attack), Done.
 - **Share** (`share` → `copyText` + sheet; `shareText(date, mode, diff)` builds the text): the message is copied to the
   clipboard on tap, then a sheet shows it with Share via… (only where `navigator.share` exists) and Copy message. One game per message. Score Attack without a `diff` (the home
   card's share icon) produces a summary of the day's three levels with a total.
-- **How-to** (`HOW` slides): seven slides; update the "Two puzzles every day" and hint slides when modes or costs change.
+- **How-to** (`HOW` slides): eight slides; update the "Two puzzles every day" and hint slides when modes or costs change, and the last one ("Keep your progress") when the Google sign-up changes.
 
 ## Seasons
 

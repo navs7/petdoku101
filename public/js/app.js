@@ -913,6 +913,8 @@ const HOW = [
       for (let i = 0; i < 16; i++) if (i !== p && (((i / 4) | 0) === 0 || i % 4 === 1 || DEMO.reg[i] === DEMO.reg[p] || (Math.abs(((i / 4) | 0) - 0) <= 1 && Math.abs((i % 4) - 1) <= 1))) ruled.push(i);
       return mini({ pets: [p], ruled, out: ruled });
     } },
+  { t: 'Keep your progress', p: 'Your streak and results are stored in this browser, so clearing its site data would wipe them. Open the <b>Me</b> tab and tap <b>Sign in with Google</b> to keep them. On a new phone or after a clear, tap <b>Already played? Sign in with Google</b> on the first screen to get your results back. Open Petdoku in Chrome or Safari: Google sign-in does not work inside other apps.',
+    art: () => `<div class="modes2"><div class="m level">${pet(S.me?.avatar || 0)}<b>Progress saved</b><span>with Google</span></div></div>` },
 ];
 function howTo() {
   if ($('.howto')) return;

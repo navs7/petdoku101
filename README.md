@@ -1,6 +1,6 @@
 # Petdoku: daily pet region puzzle
 
-**Play it:** https://petdoku101.web.app (also served at https://petdoku-101.web.app)
+**Play it:** https://petdoku101.web.app (https://petdoku-101.web.app redirects to it)
 
 Mobile-first logic puzzle in the style of Meowdoku / Queens. Place one pet in every colour region:
 
@@ -12,7 +12,7 @@ Mobile-first logic puzzle in the style of Meowdoku / Queens. Place one pet in ev
 - the back gesture/button steps back inside the app (game, sheet, tab) instead of leaving it
 - **only you stop the clock**: the large timer button at the top pauses and resumes, and pausing hides the whole board. Opening Rules or going Back also stops it. Switching apps, locking the phone, closing the app or reading a hint does not: that time counts
 - you have **3 lives**: each wrong pet costs one, and losing all three ends that game for the day (no leaderboard entry; past days can be retried as practice)
-- a seven-slide **how-to** opens on first launch: the three placement rules, three lives, tap controls, the two daily modes (Score Attack and Time Attack, including that the clock keeps running until you pause) and hints with their cost in each mode
+- an eight-slide **how-to** opens on first launch: the three placement rules, three lives, tap controls, the two daily modes (Score Attack and Time Attack, including that the clock keeps running until you pause), hints with their cost in each mode, and how to keep your progress with Google
 
 Everyone gets the same board each day.
 
@@ -20,6 +20,7 @@ Everyone gets the same board each day.
   - **Score Attack**: three levels every day, **Easy 6×6**, **Moderate 8×8** and **Hard 10×10** (each has its own 365 boards). You can play all three; each is its own game with its own 3 lives, saved progress, result and leaderboard. Ranked by score: a board starts at 300 / 550 / 800 points, a fast solve adds up to 200, each wrong pet costs 50 and each hint 75.
   - **Time Attack**: one race a day on an 8×8 or a 10×10 board, picked at random for each day (the same board for everyone). Ranked by time (+15 s per wrong pet, +30 s per hint).
 - **Profiles** with unique usernames (claimed atomically in Firestore), an animal avatar, streaks and all-time points. Nine animals (cat, dog, rabbit, fox, panda, bear, pig, mouse, frog) are selectable as avatar and as the board piece.
+- **Keep your progress with Google** (optional): players start anonymous, and the Me tab links the account to Google (same player, same username and stats). After clearing site data or on a new device, "Already played? Sign in with Google" on the first screen restores the profile and rebuilds the results history from the ranked results. Boards in progress, practice results and out-of-lives markers are not restored. Until 9 December 2026 the result sheet after a solve also asks players who have not linked yet. If a browser blocks the popup the app falls back to a redirect; inside in-app browsers (Instagram, Facebook...) Google refuses sign-in, so the app asks the player to open Chrome or Safari.
 - **Leaderboards** per day/mode plus all-time. Pick the day with the arrows, the swipeable day strip (recent days) or the date button, which opens a month calendar for any day back to 1 November 2026. Score Attack has a separate leaderboard for each level (the Easy, Moderate and Hard chips, next to Time Attack and All-time); each row shows the solve time and hearts left. Time Attack rows show hearts left and hints used. Results from before levels existed (one fixed-size board a day, up to 21 November 2026) are listed under the level closest to that day's size, marked "old 7×7 board" and so on.
 - While a leaderboard is loading, pets hop across a lane above a progress bar (shown only if the scores take longer than 150 ms; static when the device asks for reduced motion).
 - **Share**: tapping share copies the message to the clipboard straight away and opens a sheet showing it, with **Share via…** (the device share menu, where the browser has one) and **Copy message**. Every game shares its own result from its result sheet or out-of-lives sheet. The share icon on the Score Attack home card sends a summary of that day's three levels with the total; the one on the Time Attack card sends that result. The message is plain text with emoji: puzzle number and date, mode and board size, stars with score or time, solve time, hearts left, hints used (plus the time penalty in Time Attack), "Perfect run" for no wrong pets and no hints, and a link to the game.
@@ -49,7 +50,7 @@ npm test         # check the season calendar, verify every stored puzzle (unique
 ## Go online with Firebase
 
 1. Create a project at https://console.firebase.google.com and add a **Web app**.
-2. **Authentication → Sign-in method → enable Anonymous.**
+2. **Authentication → Sign-in method → enable Anonymous and Google** (Google needs a project support email). Add your hosting domain under Authentication → Settings → Authorized domains, and `https://<your domain>/__/auth/handler` as an authorised redirect URI of the auto-created web OAuth client (Google Cloud console → APIs & Services → Credentials).
 3. **Firestore Database → create** (production mode).
 4. Paste the web-app config into `public/js/firebase-config.js` and your project id into `.firebaserc`.
 5. Deploy:
@@ -60,7 +61,7 @@ firebase login
 firebase deploy
 ```
 
-This publishes hosting, `firestore.rules` and indexes. `firebase.json` lists two hosting sites in the `petdoku-101` project (`petdoku101` and `petdoku-101`), so one deploy updates both URLs; for your own project, replace them with your site id. No composite indexes are needed.
+This publishes hosting, `firestore.rules` and indexes. `firebase.json` lists two hosting sites in the `petdoku-101` project: `petdoku101` (the app) and `petdoku-101`, which only redirects to it. For your own project, replace them with your site id. No composite indexes are needed, only the `entries.uid` collection-group field override in `firestore.indexes.json` that the Google sign-in restore uses.
 
 ## About the Firebase API key in this repo
 

@@ -159,6 +159,10 @@ Sign-in is anonymous, so treat every Firestore document written by another playe
   If you change what `checkWin` submits, what `createProfile` writes, or `scoreFor`, change the rules and
   `scripts/verify-rules.js` in the same commit, run `npm run test:rules`, and deploy rules with hosting.
 - Profile stats only change in a batch with a new result; the profile's `lastGame` field names that result so the rules can check it.
+- **Google sign-up** (optional): `link()` keeps the anonymous uid; `signIn()` on onboarding returns to an existing player and `restoreHist()` rebuilds
+  `purr:hist` from the player's ranked entries (`history()`, collection-group query on `uid`, so the rules have a `/{path=**}/entries/{uid}` read
+  and `firestore.indexes.json` an `entries.uid` override; deploy `--only hosting,firestore`). Needs Google enabled in the console. The two hosting
+  sites are separate origins, so an anonymous account does not carry between them. If a browser blocks the popup, `link`/`signIn` fall back to a redirect (flag `purr:oauth` in sessionStorage, handled in `init()` via `getRedirectResult`); `authDomain` is set to the page's own `*.web.app` host for that, so each host's `/__/auth/handler` must be an authorised redirect URI in the Google Cloud OAuth client. In-app browsers (Facebook, Instagram...) are refused by Google; the app shows a message instead. Not restored: in-progress boards, practice results, lost markers.
 - Not solved: scores are client-computed and solutions ship in `puzzles.json`, so a plausible fake result is
   still possible.
 - **App Check is enforced for Cloud Firestore** (reCAPTCHA Enterprise; public site key in `appCheck` in

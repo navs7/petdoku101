@@ -84,15 +84,27 @@ async function firebaseBackend() {
   const [{ initializeApp }, A, F] = await Promise.all([
     import(`${FB}/firebase-app.js`), import(`${FB}/firebase-auth.js`), import(`${FB}/firebase-firestore.js`),
   ]);
-  const app = initializeApp(firebaseConfig);
+  // The redirect sign-in must run on the site's own domain (Firebase Hosting serves /__/auth there), or browsers drop its state.
+  const app = initializeApp({ ...firebaseConfig, authDomain: location.hostname.endsWith('.web.app') ? location.hostname : firebaseConfig.authDomain });
   await startAppCheck(app);
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
   let uid = null, profile = null;
+  const NO_POPUP = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'];
+  // Google refuses sign-in inside the in-app browsers of social apps; no popup or redirect gets around that.
+  const guardInApp = () => { if (/FBAN|FBAV|Instagram|Snapchat|TikTok|MicroMessenger|Line\/|; wv\)/i.test(navigator.userAgent)) throw Object.assign(new Error('inapp'), { inapp: true }); };
+  const redirect = async (kind, go) => { try { sessionStorage.setItem('purr:oauth', kind); } catch {} await go(); return new Promise(() => {}); }; // the page leaves; never resolve
 
   return {
     mode: 'firebase',
+    back: null, // 'link' or 'in' when this page load is the return from a redirect sign-in
     async init() {
+      try { this.back = sessionStorage.getItem('purr:oauth'); sessionStorage.removeItem('purr:oauth'); } catch {}
+      try { await A.getRedirectResult(auth); } catch (e) {
+        if (e.code === 'auth/credential-already-in-use') { // that Google account already has a player: switch to it
+          try { await A.signInWithCredential(auth, A.GoogleAuthProvider.credentialFromError(e)); this.back = 'in'; } catch {}
+        } else this.back = null;
+      }
       uid = await new Promise((res, rej) => {
         const off = A.onAuthStateChanged(auth, async (u) => {
           off();
@@ -134,6 +146,37 @@ async function firebaseBackend() {
       return (await F.getDocs(q)).docs.map((d) => cleanUser(d.data()));
     },
     async signOut() { await A.signOut(auth); },
+    // Google sign-up: link keeps the uid (and so the profile); signIn returns to an existing player on a fresh browser.
+    linked() { return auth.currentUser?.providerData.find((p) => p.providerId === 'google.com')?.email || null; },
+    // Popup first. Where a browser blocks it, fall back to a full-page redirect; the result is picked up in init().
+    async link() {
+      guardInApp();
+      const g = new A.GoogleAuthProvider();
+      try { await A.linkWithPopup(auth.currentUser, g); } catch (e) {
+        if (NO_POPUP.includes(e.code)) return redirect('link', () => A.linkWithRedirect(auth.currentUser, g));
+        throw Object.assign(new Error(e.code), { exists: e.code === 'auth/credential-already-in-use' });
+      }
+    },
+    async signIn() {
+      guardInApp();
+      const g = new A.GoogleAuthProvider();
+      let r;
+      try { r = await A.signInWithPopup(auth, g); } catch (e) {
+        if (NO_POPUP.includes(e.code)) return redirect('in', () => A.signInWithRedirect(auth, g));
+        throw e;
+      }
+      uid = r.user.uid;
+      const snap = await F.getDoc(F.doc(db, 'users', uid));
+      return (profile = snap.exists() ? snap.data() : null);
+    },
+    // Own ranked results as local history records: [{ date, game, rec }]
+    async history() {
+      const q = F.query(F.collectionGroup(db, 'entries'), F.where('uid', '==', uid));
+      return (await F.getDocs(q)).docs.map((d) => {
+        const e = cleanEntry(d.data()), dayId = d.ref.parent.parent.id;
+        return { date: dayId.slice(0, 10), game: dayId.slice(11), rec: { score: e.score, sortKey: e.sortKey, adj: e.adj, stars: e.stars, ms: e.ms, mistakes: e.mistakes, hints: e.hints, level: int(d.data().level, 1, 365, 1), practice: false, ...(e.diff ? { diff: e.diff } : {}) } };
+      });
+    },
   };
 }
 

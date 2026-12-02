@@ -35,6 +35,15 @@ let G = null, timer = null;
 const inGame = () => !!G || nav.layers.some((l) => l.kind === 'game'); // true while a puzzle is loading too
 const hist = () => ls.get('purr:hist:' + (S.me?.uid || ''), {});
 const saveHist = (h) => ls.set('purr:hist:' + (S.me?.uid || ''), h);
+const IN_APP = 'Google sign-in does not work in this app. Open petdoku101.web.app in Chrome or Safari.';
+// After a Google sign-in on a fresh browser: rebuild the local results history from the player's ranked results.
+async function restoreHist() {
+  try {
+    const h = hist();
+    for (const { date, game, rec } of await S.be.history()) { const d = (h[date] ||= {}); d[game] ||= rec; }
+    saveHist(h);
+  } catch { toast('Signed in, but past results could not be loaded'); }
+}
 const LIVES = 3;
 const hearts = (left) => `<div class="lives" aria-label="${left} of ${LIVES} lives left">${[...Array(LIVES)].map((_, k) => `<i class="${k < left ? 'on' : ''}">♥</i>`).join('')}</div>`;
 // small inline hearts (leaderboard rows): lives left after `mistakes` wrong guesses
@@ -77,7 +86,7 @@ async function boardFor(date, mode, diff) {
 const fmtDate = (k, o = { weekday: 'short', day: 'numeric', month: 'short' }) => parseKey(k).toLocaleDateString(undefined, o);
 
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg, ms = 2200) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* unsupported */ } };
 
 // Back gesture / back button: every screen layer on top of the base page (a game, a non-home tab, a sheet,
@@ -137,7 +146,10 @@ async function boot() {
       <button class="btn block" onclick="location.reload()">Retry</button></main>`;
     return;
   }
+  if (S.be.back === 'in' && S.me) await restoreHist(); // back from a Google redirect sign-in
   S.me ? go('home') : onboarding();
+  if (S.be.back === 'link') toast('Progress saved to your Google account');
+  else if (S.be.back === 'in' && !S.me) toast('No Petdoku player on that Google account');
   // Leaving the app does not stop the clock (only the player does). Save on the way out, because the phone
   // may close a background page, and catch the display up on the way back.
   document.addEventListener('visibilitychange', () => {
@@ -168,6 +180,7 @@ function onboarding() {
       <div class="inp"><span class="at">@</span><input id="un" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="whiskers_42"></div>
       <div class="hint" id="uh">3–16 letters, numbers or underscores.</div></div>
     <button class="btn block" id="go" disabled>Start playing</button>
+    ${S.be.signIn ? '<button class="link" id="gsi">Already played? Sign in with Google</button>' : ''}
     ${S.be.mode === 'local' ? '<p class="demo-note">Demo mode: add your Firebase config in <b>js/firebase-config.js</b> to share usernames and leaderboards across devices.</p>' : ''}
   </main>`;
   const av = $('#av');
@@ -187,6 +200,13 @@ function onboarding() {
       if (mine !== seq) return;
       ok = free; hint(free ? `@${name} is yours to take.` : `@${name} is already taken.`, free ? 'ok' : 'bad'); $('#go').disabled = !free;
     }, 350);
+  });
+  $('#gsi')?.addEventListener('click', async () => {
+    try {
+      const p = await S.be.signIn();
+      if (!p) return toast('No Petdoku player on that Google account');
+      S.me = p; await restoreHist(); go('home');
+    } catch (e) { (e.inapp ? toast(IN_APP, 6000) : toast('Sign-in did not finish')); }
   });
   $('#go').addEventListener('click', async () => {
     if (!ok) return; $('#go').disabled = true;
@@ -418,6 +438,8 @@ function me() {
       </div>
       <div class="set">
         <div class="opt"><b>Your pet</b><div class="avatars" id="av">${ANIMALS.map((c, i) => `<button class="avatar" aria-label="${c.n}" aria-pressed="${i === (u.avatar || 0)}" data-i="${i}">${pet(i)}</button>`).join('')}</div></div>
+        ${S.be.link ? (S.be.linked() ? `<div class="opt"><b>Progress saved</b><p class="sub">Linked to ${esc(S.be.linked())}. Sign in with it to get your results back on any device.</p></div>`
+          : '<div class="opt"><b>Keep your progress</b><p class="sub">Right now it lives in this browser and is lost if site data is cleared. Sign in with Google to keep it.</p><button class="btn" data-link>Sign in with Google</button></div>') : ''}
         <button class="link" data-how>How to play</button>
         ${S.be.mode === 'local' ? '<button class="link" data-reset>Reset demo data</button>' : ''}
       </div>`,
@@ -425,6 +447,16 @@ function me() {
       el.addEventListener('click', async (e) => {
         const a = e.target.closest("[data-i]");
         if (e.target.closest('[data-how]')) return howTo();
+        if (e.target.closest('[data-link]')) {
+          try { await S.be.link(); toast('Progress saved to your Google account'); go('me'); }
+          catch (err) {
+            if (err.inapp) return toast(IN_APP, 6000);
+            if (!err.exists) return toast('Sign-in did not finish');
+            if (!confirm('That Google account already has a Petdoku player. Switch to it? Progress on this browser will not carry over.')) return;
+            try { const p = await S.be.signIn(); if (p) { S.me = p; await restoreHist(); go('home'); } else toast('No Petdoku player on that account'); } catch { toast('Sign-in did not finish'); }
+          }
+          return;
+        }
         if (a) { try { S.me = await S.be.setAvatar(+a.dataset.i); go('me'); } catch { toast('Could not save'); } }
         if (e.target.closest('[data-reset]') && confirm('Erase all demo data on this device?')) { localStorage.clear(); location.reload(); }
       });

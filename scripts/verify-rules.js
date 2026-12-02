@@ -105,6 +105,7 @@ await expect(D, 'not signed in', 'ANON', [create(`days/${TODAY}_time/entries/ANO
 // ---- nothing can be changed or removed afterwards ----
 await expect(D, 'edit a result', 'u1', [update(`days/${TODAY}_level_easy/entries/u1`, { score: 500 })]);
 await expect(D, 'delete a result', 'u1', [{ delete: `${ROOT}/days/${TODAY}_level_easy/entries/u1` }]);
+await expect(D, 'write through the collection-group read rule', 'u1', [create('other/x/entries/u1', { uid: 'u1' })]);
 await expect(D, 'delete a username', 'u1', [{ delete: `${ROOT}/usernames/alice` }]);
 
 console.log(`\n${n} rule checks, ${failed} failed`);

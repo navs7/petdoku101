@@ -72,6 +72,8 @@ service cloud.firestore {
         && validEntry(dayId, uid);
       allow update, delete: if false;
     }
+    // Lets a returning player find their own results across days (collection-group query on uid).
+    match /{path=**}/entries/{uid} { allow read: if true; }
     // The day in the id must be the server's date, give or take one day for time zones.
     function dayNum(t) { return t.year() * 10000 + t.month() * 100 + t.day(); }
     function nearToday(dayId) {

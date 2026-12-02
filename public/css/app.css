@@ -393,3 +393,4 @@ body.playing .fx { display: none; }
 .savebox{margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:var(--paper2);border:1px solid var(--line);text-align:left}
 .savebox p{margin:4px 0 10px;font-size:.88rem;opacity:.85}
 .savebox .btn{width:100%}
+.recs{margin-top:18px}.rec{display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1.5px var(--line)}.rec span{color:var(--ink2);font-size:.88rem;text-align:right}

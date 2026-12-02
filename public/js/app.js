@@ -440,13 +440,33 @@ function pickDate(sel, onPick) {
 }
 
 // ---------------- profile ----------------
+// Ranked results kept on this device (restored from the leaderboard after a Google sign-in), grouped by game.
+function myGames() {
+  const by = { easy: [], moderate: [], hard: [], time: [] };
+  for (const [date, day] of Object.entries(hist())) for (const [k, r] of Object.entries(day)) {
+    if (!r || r.practice) continue;
+    by[k === 'time' ? 'time' : k === 'level' ? r.diff || legacyDiff(date) : k.slice(6)]?.push(r);
+  }
+  return by;
+}
 function me() {
-  const u = S.me;
+  const u = S.me, by = myGames(), all = Object.values(by).flat();
+  const perfect = all.filter((r) => !r.mistakes && !r.hints).length;
+  const avg = all.length ? fmtTime(all.reduce((t, r) => t + r.ms, 0) / all.length) : '–';
+  const row = (name, rs, best) => `<div class="rec"><b>${name}</b><span>${rs.length ? `${rs.length} played · ${best}` : 'not played yet'}</span></div>`;
+  const best = (rs) => 'best ' + Math.max(...rs.map((r) => r.score)) + ' pts';
+  const since = u.createdAt ? `Playing since ${fmtDate(dateKey(new Date(u.createdAt)), { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
   return {
-    html: `<div class="me-head">${pet(u.avatar || 0)}<div><h1>@${esc(u.username)}</h1><p class="sub">${S.be.mode === 'firebase' ? 'Playing online' : 'Demo mode · this device only'}</p></div></div>
+    html: `<div class="me-head">${pet(u.avatar || 0)}<div><h1>@${esc(u.username)}</h1><p class="sub">${S.be.mode === 'firebase' ? 'Playing online' : 'Demo mode · this device only'}${since ? ' · ' + since : ''}</p></div></div>
       <div class="stats">
         <div class="stat"><b>${u.streak || 0}</b><span>Day streak</span></div><div class="stat"><b>${u.bestStreak || 0}</b><span>Best streak</span></div>
         <div class="stat"><b>${u.solved || 0}</b><span>Puzzles solved</span></div><div class="stat"><b>${u.totalPoints || 0}</b><span>Total points</span></div>
+        <div class="stat"><b>${perfect}</b><span>Perfect solves</span></div><div class="stat"><b>${avg}</b><span>Average solve time</span></div>
+      </div>
+      <div class="opt recs"><b>By game</b>
+        ${LEVELS.map((k) => row(DIFFS[k].name, by[k], by[k].length && best(by[k]))).join('')}
+        ${row('Time Attack', by.time, by.time.length && 'best ' + fmtTime(Math.min(...by.time.map((r) => r.adj))))}
+        <p class="sub">${u.lastDate ? 'Last ranked game: ' + fmtDate(u.lastDate, { weekday: 'short', day: 'numeric', month: 'short' }) + '. ' : ''}Perfect means no wrong pets and no hints. By-game figures cover ranked games saved on this device.</p>
       </div>
       <div class="set">
         <div class="opt"><b>Your pet</b><div class="avatars" id="av">${ANIMALS.map((c, i) => `<button class="avatar" aria-label="${c.n}" aria-pressed="${i === (u.avatar || 0)}" data-i="${i}">${pet(i)}</button>`).join('')}</div></div>
@@ -904,7 +924,7 @@ const HOW = [
       const t = (inner) => `<div class="cell" style="background:${COLORS[0]}">${inner}</div>`;
       return `<div class="cycle">${t('')}<b>›</b>${t(X_SVG)}<b>2×</b>${t(pet(S.me?.avatar || 0))}</div>`;
     } },
-  { t: 'Two puzzles every day', p: '<b>Score Attack</b>: three boards a day, Easy 6×6, Moderate 8×8 and Hard 10×10, each with its own leaderboard. Wrong pets and hints lower your score, and the highest score wins. <b>Time Attack</b>: race the clock. Wrong pets and hints add seconds, and the fastest time wins. In both modes the clock keeps running if you leave the app, so tap Pause to stop it.',
+  { t: 'Four puzzles every day', p: 'Two modes, four boards. <b>Score Attack</b>: three boards a day, Easy 6×6, Moderate 8×8 and Hard 10×10, each with its own leaderboard. Wrong pets and hints lower your score, and the highest score wins. <b>Time Attack</b>: one board, race the clock. Wrong pets and hints add seconds, and the fastest time wins. In both modes the clock keeps running if you leave the app, so tap Pause to stop it.',
     art: () => `<div class="modes2"><div class="m level">${pet(5)}<b>Score Attack</b><span>850 pts</span></div><div class="m time">${pet(3)}<b>Time Attack</b><span>1:45</span></div></div>` },
   { t: 'Stuck? Ask for a hint', p: 'A hint shows the next logical step on the board: squares to cross out (green ✕) or the one square left for a pet. Tap Apply to do it. Crossing out around pets you have placed is free; other hints cost 75 points in Score Attack or 30 seconds in Time Attack, at most once per pet.',
     art: () => {

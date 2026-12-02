@@ -115,7 +115,7 @@ results are rejected by the old rules.
 - **Share** (`share` → `copyText` + sheet; `shareText(date, mode, diff)` builds the text): the message is copied to the
   clipboard on tap, then a sheet shows it with Share via… (only where `navigator.share` exists) and Copy message. One game per message. Score Attack without a `diff` (the home
   card's share icon) produces a summary of the day's three levels with a total.
-- **How-to** (`HOW` slides): eight slides; update the "Two puzzles every day" and hint slides when modes or costs change, and the last one ("Keep your progress") when the Google sign-up changes.
+- **How-to** (`HOW` slides): eight slides; update the "Four puzzles every day" and hint slides when modes or costs change, and the last one ("Keep your progress") when the Google sign-up changes.
 
 ## Seasons
 

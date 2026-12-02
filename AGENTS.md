@@ -38,7 +38,7 @@ results are rejected by the old rules.
 | `public/js/hints.js` | Pure hint engine (`nextHint`, `applyHint`); no DOM so scripts can test it |
 | `public/js/backend.js` | Two backends with one interface: local demo (localStorage) and Firebase |
 | `public/js/pets.js` | SVG sprite for the nine animals (`dressPets` redraws it with accessories) |
-| `public/js/season.js` | Seasonal themes: calendar (`seasonFor`), pet accessories; the decoration layer (all year, `plain` on normal days) and the solve shower (`celebrate`) |
+| `public/js/season.js` | Seasonal themes: calendar (`seasonFor`), pet accessories, decoration layer; also the solve shower (`celebrate`, all year) |
 | `public/js/firebase-config.js` | Public web config and the App Check site key (both public by design; `firestore.rules` and App Check protect the data) |
 | `public/css/app.css` | All styles; colour tokens on `:root`, dark mode via `prefers-color-scheme` |
 | `public/puzzles.json` | Pre-built boards: `easy`, `moderate`, `hard`, `time`, 365 each (`BANK_SETS`); `old.<set>.<puzzle number>` holds boards of earlier days that were played on an older set (1 to 21 Nov 2026) |
@@ -120,7 +120,6 @@ results are rejected by the old rules.
 ## Seasons
 
 - Christmas 15 to 27 Dec, New Year 28 Dec to 5 Jan, every year, by today's local date (not the date of the puzzle being played).
-- Normal days have their own decoration (`DECOR.plain`: 10 paw prints and stars, faint and slow). `activeSeason()` stays `null` for them.
 - `refreshSeason()` in `app.js` runs at boot, in `go()`, on visibility change and at midnight; `applySeason` returns early when nothing changes.
   `?season=christmas|newyear|off` overrides the date for previews.
 - Colours: `:root[data-season]` token blocks at the end of `app.css` (light and dark). Board region colours never change.

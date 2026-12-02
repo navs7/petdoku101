@@ -1,10 +1,10 @@
-// The look of the app by the player's local date. Normal days get a quiet falling background; two seasons,
-// repeated every year, replace it:
+// Seasonal looks, chosen by the player's local date and repeated every year:
 //   Christmas  15 to 27 December
 //   New Year   28 December to 5 January
 // A season changes colours (app.css, `data-season` on <html>), puts accessories on the pets (inside their
-// SVG symbols, so every pet in the app wears them) and swaps the decoration layer. celebrate is the shower
-// on a solved board, all year. Only applySeason and celebrate use the DOM, so scripts can import this file.
+// SVG symbols, so every pet in the app wears them) and adds one decoration layer. Outside the seasons the
+// only thing here that touches the page is celebrate, the shower on a solved board. Only applySeason and
+// celebrate use the DOM, so scripts can import this file.
 import { dressPets } from './pets.js';
 
 export const SEASONS = ['christmas', 'newyear'];
@@ -57,20 +57,15 @@ const CONFETTI = ['#8F66E8', '#F6C945', '#E0527E', '#22B3A0'];
 const STARS = ['#F6C945', '#E8693A', '#5E9A6E', '#4C8DE0'];
 const many = (n, make) => Array.from({ length: n }, (_, k) => make(k)).join('');
 // A falling piece: spread across the width, each with its own speed, drift and head start.
-const piece = (k, n, extra = '', shape = '') => `<i style="--x:${Math.round((k + .5) * 100 / n)}%;--s:${5 + (k * 3) % 5}px;--t:${9 + (k * 7) % 8}s;--w:-${(k * 53) % 90 / 10}s;--dx:${((k * 37) % 60) - 30}px;${extra}">${shape}</i>`;
-// normal days: paw prints and stars in the theme colours
-const PLAIN = ['var(--accent)', 'var(--gold)', 'var(--sage)'];
-const PAW = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16.5" rx="6" ry="5"/><circle cx="4.5" cy="10.5" r="2.6"/><circle cx="9" cy="5.5" r="2.6"/><circle cx="15" cy="5.5" r="2.6"/><circle cx="19.5" cy="10.5" r="2.6"/></svg>';
-const STAR = '<svg viewBox="0 0 20 20"><path d="M10 1l2.65 5.9 6.45.7-4.8 4.35 1.3 6.35L10 15.1l-5.6 3.2 1.3-6.35-4.8-4.35 6.45-.7Z"/></svg>';
+const piece = (k, n, extra = '') => `<i style="--x:${Math.round((k + .5) * 100 / n)}%;--s:${5 + (k * 3) % 5}px;--t:${9 + (k * 7) % 8}s;--w:-${(k * 53) % 90 / 10}s;--dx:${((k * 37) % 60) - 30}px;${extra}"></i>`;
 const DECOR = {
-  plain: () => many(10, (k) => piece(k, 10, `--c:${PLAIN[k % 3]}`, k % 2 ? STAR : PAW)),
   christmas: () => `<div class="lights">${many(14, (k) => `<u style="--c:${FESTIVE[k % 4]};--w:-${(k % 5) * .35}s"></u>`)}</div>${many(14, (k) => piece(k, 14))}`,
   newyear: () => many(12, (k) => piece(k, 12, `--c:${CONFETTI[k % 4]}`))
     + [[14, 12, 0], [78, 8, 1.2], [62, 30, 2.3]].map(([x, y, w], k) => `<b style="left:${x}%;top:${y}%;--w:${w}s;color:${CONFETTI[k]}"></b>`).join(''),
 };
 
-let current, plainThemeColor = null; // current: undefined until the first call, null on normal days
-export const activeSeason = () => current || null;
+let current = null, plainThemeColor = null;
+export const activeSeason = () => current;
 
 // Switches the page to `season` (null = normal look). Does nothing if it is already showing.
 export function applySeason(season) {
@@ -82,8 +77,7 @@ export function applySeason(season) {
   if (season) root.dataset.season = season; else delete root.dataset.season;
   dressPets(season ? (i) => costume(season, i) : null);
   document.querySelector('.fx')?.remove();
-  const decor = season || 'plain';
-  document.body.insertAdjacentHTML('beforeend', `<div class="fx ${decor}" aria-hidden="true">${DECOR[decor]()}</div>`);
+  if (season) document.body.insertAdjacentHTML('beforeend', `<div class="fx ${season}" aria-hidden="true">${DECOR[season]()}</div>`);
   if (meta) meta.content = season ? getComputedStyle(root).getPropertyValue('--paper').trim() : plainThemeColor;
   return true;
 }

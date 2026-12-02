@@ -376,10 +376,6 @@ p { margin: 0; text-wrap: pretty; }
 body.playing .fx { display: none; }
 .fx i { position: absolute; top: -16px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: var(--c, var(--flake)); opacity: .8; animation: fall var(--t) linear var(--w) infinite; }
 .fx.newyear i { height: calc(var(--s) * 1.7); border-radius: 2px; }
-/* normal days: fewer, fainter and slower than the holidays */
-.fx.plain i { top: -34px; width: calc(var(--s) * 2.4); height: calc(var(--s) * 2.4); border-radius: 0; background: none; color: var(--c); opacity: .38; animation-duration: calc(var(--t) * 1.5); }
-.fx.plain svg { display: block; width: 100%; height: 100%; fill: currentColor; }
-@media (prefers-color-scheme: dark) { .fx.plain i { opacity: .5; } }
 @keyframes fall { to { transform: translate3d(var(--dx), 104vh, 0) rotate(320deg); } }
 .lights { position: absolute; top: env(safe-area-inset-top); left: 0; right: 0; display: flex; justify-content: space-around; border-top: 1.5px solid var(--sage); }
 .lights u { width: 6px; height: 9px; border-radius: 40% 40% 50% 50%; background: var(--c); animation: twinkle 1.2s ease-in-out var(--w) infinite alternate; }

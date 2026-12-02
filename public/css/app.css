@@ -417,3 +417,12 @@ body.playing .fx { display: none; }
 .bdg.new::after{content:"";position:absolute;top:4px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .note{margin-top:10px}
 .lvc{margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--accent-soft);color:var(--accent-d);font:800 .68rem var(--display);font-style:normal;vertical-align:middle}
+
+.rankbox{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0;padding:10px 14px;border-radius:16px;background:var(--accent-soft);box-shadow:0 0 0 1.5px var(--accent);color:var(--ink);font-weight:700}
+.rankbox i{font-style:normal;font-size:1.6rem}.rankbox b{font:800 1.3rem var(--display);color:var(--accent-d)}
+.rankbox.top{background:linear-gradient(135deg,var(--gold),var(--accent-soft));box-shadow:0 0 0 2px var(--gold);color:#2B2118}.rankbox.top b{color:#2B2118}
+.unlock{display:grid;gap:8px;margin:8px 0;padding:12px;border-radius:16px;background:var(--sage-soft);box-shadow:0 0 0 1.5px var(--sage);text-align:left}
+.unlock>b{color:var(--ink);font-size:.95rem}
+.unlock div{display:flex;align-items:center;gap:10px;animation:bounce-in .6s var(--ease) both}
+.unlock i{font-style:normal;font-size:1.8rem}.unlock span{display:grid;font-size:.8rem;color:var(--ink2)}.unlock span b{font-size:.95rem;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.unlock div{animation:none}}

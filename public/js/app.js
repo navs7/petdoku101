@@ -484,6 +484,8 @@ function badgeList(u, by, H) {
     ['🚀', 'Pet master', 'Reach level 10', levelOf(xp), 10],
   ];
 }
+// Badges earned right now, as [emoji, name, rule, progress, goal] rows (checkWin compares before and after a solve).
+const earnedBadges = () => badgeList(S.me, myGames(), hist()).filter((b) => b[3] >= b[4]);
 function me() {
   const u = S.me, by = myGames(), all = Object.values(by).flat();
   const perfect = all.filter((r) => !r.mistakes && !r.hints).length;
@@ -823,6 +825,7 @@ async function checkWin() {
   localStorage.removeItem(gKey(G.mode, G.date, G.diff));
   const { mode, date, cfg, diff } = G, r = scoreFor(mode, cfg, G);
   const rec = { score: r.score, sortKey: r.sortKey, adj: r.adj, stars: r.stars, ms: Math.round(G.ms), mistakes: G.mistakes, hints: G.hints, level: G.level, practice: G.practice, ...(G.diff ? { diff: G.diff } : {}) };
+  const had = new Set(earnedBadges().map((b) => b[1]));
   const h = hist(); (h[date] ||= {})[slot(mode, diff)] = rec; saveHist(h);
   buzz([20, 40, 20]);
   if (!G.practice) {
@@ -830,11 +833,12 @@ async function checkWin() {
       S.me = await S.be.submit(`${date}_${slot(mode, diff)}`, { mode, date, level: G.level, ...(G.diff ? { diff: G.diff } : {}), score: r.score, sortKey: r.sortKey, adj: r.adj, ms: rec.ms, mistakes: rec.mistakes, hints: rec.hints, stars: r.stars, avatar: S.me.avatar || 0, at: Date.now() }, S.today);
     } catch (e) { toast(e.message === 'already' ? 'Already ranked for this puzzle' : 'Saved locally; could not reach the leaderboard'); }
   }
+  const fresh = earnedBadges().filter((b) => !had.has(b[1]));
   // not over another board, if the player has already left and opened one
   setTimeout(() => {
     if (G !== solved && inGame()) return;
     $('.solved-tag')?.remove(); // closing the sheet shows the board again, with its counters
-    resultSheet(mode, date, rec, false, diff);
+    resultSheet(mode, date, rec, false, diff, fresh);
   }, Math.max(0, FINALE_MS - (performance.now() - solvedAt)));
 }
 
@@ -843,7 +847,7 @@ async function checkWin() {
 const starNote = (mode, n) => (mode === 'level'
   ? ['', '1 star: 3 or more wrong pets or hints', '2 stars: 1 or 2 wrong pets or hints', '3 stars: no wrong pets and no hints'][n]
   : ['', '1 star: final time of 4:00 or more', '2 stars: final time under 4:00', '3 stars: final time under 1:30'][n]) || '';
-async function resultSheet(mode, date, d, fromHome, diff) {
+async function resultSheet(mode, date, d, fromHome, diff, fresh = []) {
   const ranked = !d.practice && date === S.today;
   const s = sheet(`<div class="win">
       ${pet(S.me.avatar || 0, 'win-cat')}<h2>${fromHome ? 'Already solved' : 'Purr-fect!'}</h2>
@@ -853,6 +857,7 @@ async function resultSheet(mode, date, d, fromHome, diff) {
       <p class="sub">${mode === 'level' ? 'Score Attack · ' + lvlName(lvlCfg(date, diff, d)) : 'Time Attack'} · Puzzle ${d.level} · ${fmtDate(date)}${ranked ? '' : ' · practice'}</p>
       <div class="facts"><div><b>${mode === 'level' ? d.score : fmtTime(d.adj)}</b><span>${mode === 'level' ? 'points' : 'final time'}</span></div><div><b>${fmtTime(d.ms)}</b><span>solve time</span></div><div><b>${d.hints}</b><span>${d.hints === 1 ? 'hint used' : 'hints used'}</span></div></div>
       <p class="sub" id="rk">${ranked ? 'Checking your rank…' : ''}</p>
+      ${fresh.length ? `<div class="unlock"><b>${fresh.length === 1 ? 'New badge unlocked!' : fresh.length + ' new badges unlocked!'}</b>${fresh.map(([e, n, r], k) => `<div style="animation-delay:${k * 150}ms"><i>${e}</i><span><b>${n}</b>${r}</span></div>`).join('')}</div>` : ''}
       ${!fromHome && S.be.link && !S.be.linked() && S.today <= SAVE_PROMO_END ? '<div class="savebox"><b>Keep your progress</b><p>Your streak and results are lost if this browser clears its data. Sign in with Google to keep them.</p><button class="btn" data-save>Sign in with Google</button></div>' : ''}
       <div class="acts"><button class="btn" data-share>${ico(I.share, 'width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')}Share result</button>
         <button class="btn ghost" data-lb>See leaderboard</button>${mode === 'level' ? '<button class="btn ghost" data-more>Other levels</button>' : ''}<button class="btn ghost" data-close data-home>Done</button></div></div>`);
@@ -866,7 +871,9 @@ async function resultSheet(mode, date, d, fromHome, diff) {
   if (ranked) {
     try {
       const list = await boardFor(date, mode, diff), i = list.findIndex((u) => u.uid === S.me.uid);
-      const el = $('#rk'); if (el) el.textContent = i >= 0 ? `You are #${i + 1} of ${list.length} today.` : 'Your result is saved.';
+      const el = $('#rk');
+      if (el && i >= 0) { el.className = 'rankbox' + (i < 3 ? ' top' : ''); el.innerHTML = `<i>${['🥇', '🥈', '🥉'][i] || '🏅'}</i><span>You are <b>#${i + 1}</b> of ${list.length} today</span>`; }
+      else if (el) el.textContent = 'Your result is saved.';
     } catch { /* offline */ }
   }
 }

@@ -8,7 +8,7 @@ and deployers; this file describes how the code is put together and what to watc
 Petdoku is a mobile-first daily region puzzle ("queens" style). Place one pet in every colour region, row
 and column; pets may not touch, even diagonally. Every board has exactly one solution.
 
-- Live: https://petdoku101.web.app and https://petdoku-101.web.app (two hosting sites, one Firebase project `petdoku-101`)
+- Live: https://petdoku101.web.app (main). https://petdoku-101.web.app only redirects to it (302, path and query kept; hosting entry in `firebase.json` has no public files). Deploy it with `--only hosting:petdoku-101`; `--only hosting` does both.
 - Repo: https://github.com/navs7/petdoku101 (branch `main`)
 - Stack: vanilla JS ES modules, plain CSS, no build step, no framework, no dependencies. Firebase Hosting,
   Anonymous Auth and Firestore (modular SDK loaded from the CDN).

@@ -8,30 +8,16 @@
         "**/.*",
         "**/node_modules/**"
       ],
-      "headers": [
+      "redirects": [
         {
-          "source": "**/*.@(js|css)",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache"
-            }
-          ]
+          "source": "/",
+          "destination": "https://petdoku101.web.app",
+          "type": 302
         },
         {
-          "source": "**",
-          "headers": [
-            {
-              "key": "X-Content-Type-Options",
-              "value": "nosniff"
-            }
-          ]
-        }
-      ],
-      "rewrites": [
-        {
-          "source": "**",
-          "destination": "/index.html"
+          "source": "/:path*",
+          "destination": "https://petdoku101.web.app/:path*",
+          "type": 302
         }
       ]
     },

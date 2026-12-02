@@ -460,27 +460,28 @@ function badgeList(u, by, H) {
   const all = Object.values(by).flat(), perfect = all.filter((r) => !r.mistakes && !r.hints).length;
   const stars = all.reduce((t, r) => t + (r.stars || 0), 0), solved = u.solved || 0, best = u.bestStreak || 0, xp = u.totalPoints || 0;
   const fullDay = Math.max(0, ...Object.values(H).map((d) => Object.values(d).filter((r) => r && !r.practice).length));
+  const hardClean = by.hard.filter((r) => !r.mistakes && !r.hints).length;
   return [ // emoji, name, how to earn, progress, goal
     ['🐾', 'First paw', 'Solve your first puzzle', solved, 1],
-    ['🌱', 'Getting going', 'Solve 5 puzzles', solved, 5],
     ['🏆', 'Regular', 'Solve 25 puzzles', solved, 25],
     ['👑', 'Veteran', 'Solve 100 puzzles', solved, 100],
-    ['🔥', 'On fire', 'Reach a 3-day streak', best, 3],
+    ['🏛️', 'Legend', 'Solve 365 puzzles', solved, 365],
     ['📅', 'Week warrior', 'Reach a 7-day streak', best, 7],
     ['🌙', 'Fortnight', 'Reach a 14-day streak', best, 14],
     ['🗓️', 'Monthly', 'Reach a 30-day streak', best, 30],
-    ['✨', 'Spotless', 'Solve a board with no wrong pets and no hints', perfect, 1],
-    ['💎', 'Flawless five', 'Five spotless solves', perfect, 5],
+    ['🧱', 'Unbreakable', 'Reach a 100-day streak', best, 100],
+    ['💎', 'Flawless five', 'Five spotless solves (no wrong pets, no hints)', perfect, 5],
     ['🧠', 'Mastermind', '25 spotless solves', perfect, 25],
-    ['⚡', 'Lightning', 'Solve any board in under 60 seconds', all.some((r) => r.ms < 60000) ? 1 : 0, 1],
-    ['🧩', 'Triple threat', 'Solve Easy, Moderate and Hard at least once', LEVELS.filter((k) => by[k].length).length, 3],
-    ['🏔️', 'Hard hitter', 'Solve a Hard board', by.hard.length, 1],
-    ['⏱️', 'Time lord', 'Solve a Time Attack board', by.time.length, 1],
+    ['🦾', 'Untouchable', '100 spotless solves', perfect, 100],
+    ['⚡', 'Lightning', 'Solve any board in under 45 seconds', all.some((r) => r.ms < 45000) ? 1 : 0, 1],
+    ['🐆', 'Cheetah', 'Solve a Hard board in under 5 minutes', by.hard.some((r) => r.ms < 300000) ? 1 : 0, 1],
+    ['🔩', 'Hard as nails', '10 spotless Hard solves', hardClean, 10],
+    ['🏔️', 'Hard core', 'Solve 25 Hard boards', by.hard.length, 25],
+    ['⏱️', 'Time lord', 'Solve 25 Time Attack boards', by.time.length, 25],
     ['🎪', 'Full house', 'Play all four games in one day', fullDay, 4],
-    ['⭐', 'Star collector', 'Earn 30 stars', stars, 30],
-    ['🌠', 'Constellation', 'Earn 100 stars', stars, 100],
-    ['💰', 'Point hoarder', 'Reach 5,000 points', xp, 5000],
-    ['🚀', 'Rising star', 'Reach level 5', levelOf(xp), 5],
+    ['🌠', 'Constellation', 'Earn 300 stars', stars, 300],
+    ['💰', 'Point hoarder', 'Reach 25,000 points', xp, 25000],
+    ['🚀', 'Pet master', 'Reach level 10', levelOf(xp), 10],
   ];
 }
 function me() {

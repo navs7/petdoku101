@@ -35,6 +35,7 @@ let G = null, timer = null;
 const inGame = () => !!G || nav.layers.some((l) => l.kind === 'game'); // true while a puzzle is loading too
 const hist = () => ls.get('purr:hist:' + (S.me?.uid || ''), {});
 const saveHist = (h) => ls.set('purr:hist:' + (S.me?.uid || ''), h);
+const NO_PLAYER = 'That Google account is not linked to a player. Only players who linked Google before clearing data can restore.';
 const IN_APP = 'Google sign-in does not work in this app. Open petdoku101.web.app in Chrome or Safari.';
 // Link this player to Google. `done` runs after a plain link; a Google account that already has a player switches to it.
 async function linkGoogle(done) {
@@ -43,7 +44,7 @@ async function linkGoogle(done) {
     if (err.inapp) return toast(IN_APP, 6000);
     if (!err.exists) return toast('Sign-in did not finish');
     if (!confirm('That Google account already has a Petdoku player. Switch to it? Progress on this browser will not carry over.')) return;
-    try { const p = await S.be.signIn(); if (p) { S.me = p; await restoreHist(); go('home'); } else toast('No Petdoku player on that account'); } catch { toast('Sign-in did not finish'); }
+    try { const p = await S.be.signIn(); if (p) { S.me = p; await restoreHist(); go('home'); } else toast(NO_PLAYER, 6000); } catch { toast('Sign-in did not finish'); }
   }
 }
 // Until this date (the player's local date) the result sheet asks players who have not linked Google to do so.
@@ -161,7 +162,7 @@ async function boot() {
   if (S.be.back === 'in' && S.me) await restoreHist(); // back from a Google redirect sign-in
   S.me ? go('home') : onboarding();
   if (S.be.back === 'link') toast('Progress saved to your Google account');
-  else if (S.be.back === 'in' && !S.me) toast('No Petdoku player on that Google account');
+  else if (S.be.back === 'in' && !S.me) toast(NO_PLAYER, 6000);
   // Leaving the app does not stop the clock (only the player does). Save on the way out, because the phone
   // may close a background page, and catch the display up on the way back.
   document.addEventListener('visibilitychange', () => {
@@ -216,7 +217,7 @@ function onboarding() {
   $('#gsi')?.addEventListener('click', async () => {
     try {
       const p = await S.be.signIn();
-      if (!p) return toast('No Petdoku player on that Google account');
+      if (!p) return toast(NO_PLAYER, 6000);
       S.me = p; await restoreHist(); go('home');
     } catch (e) { (e.inapp ? toast(IN_APP, 6000) : toast('Sign-in did not finish')); }
   });

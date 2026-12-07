@@ -275,7 +275,8 @@ function home() {
       <div class="cards">${levelCard}${timeCard}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${days.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i><em class="l ${anyLevel(d, H) ? 'on' : ''}"></em><em class="t ${H[d]?.time ? 'on' : ''}"></em></i></div>`).join('')}</div>
-      <p class="next">Next puzzle in <b id="cd">${untilMidnight()}</b></p>`,
+      <p class="next">Next puzzle in <b id="cd">${untilMidnight()}</b></p>
+      <footer class="more">Like Petdoku? <a href="https://navs-app-studio.web.app/" target="_blank" rel="noopener">More apps from the developer</a></footer>`,
     bind(el) {
       el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys
         const sh = e.target.closest?.('[data-share-mode]');

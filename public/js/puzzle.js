@@ -230,6 +230,28 @@ export function scoreFor(mode, cfg, { ms, mistakes, hints }) {
   return { score, sortKey, adj, stars };
 }
 
+// How a result was built, for display: { lines: [[label, amount]], total }. Score Attack amounts are points,
+// Time Attack amounts are milliseconds. The lines always add up to the total that was recorded.
+export function scoreParts(mode, cfg, { score, ms, mistakes, hints, adj }) {
+  const many = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
+  const lines = [], add = (label, v) => lines.push([label, v]);
+  if (mode !== 'level') {
+    add('Solve time', ms);
+    if (mistakes) add(many(mistakes, 'wrong pet'), mistakes * 15000);
+    if (hints) add(many(hints, 'hint'), hints * 30000);
+    return { lines, total: adj };
+  }
+  const pen = mistakes * 50 + hints * 75, byTime = Math.max(0, Math.round(200 - ms / 1500));
+  const floored = score === 50 && cfg.base - pen + byTime < 50;
+  // old one-board days had their own bases (300 to 900), so name the board, not the level
+  add(cfg.legacy ? `Old ${cfg.size}×${cfg.size} board base` : `${cfg.name} base`, cfg.base);
+  add('Speed bonus', floored ? byTime : score - cfg.base + pen); // from the stored score: `ms` is rounded
+  if (mistakes) add(many(mistakes, 'wrong pet'), -mistakes * 50);
+  if (hints) add(many(hints, 'hint'), -hints * 75);
+  if (floored) add('Minimum score', 50 - (cfg.base - pen + byTime));
+  return { lines, total: score };
+}
+
 export function fmtTime(ms) {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${pad(s % 60)}`;

@@ -46,6 +46,7 @@ results are rejected by the old rules.
 | `scripts/build-puzzles.js` | Writes `puzzles.json` |
 | `scripts/verify-puzzles.js` | Checks every stored board: size, unique solution, matches the seeded generator, inside its difficulty band |
 | `scripts/verify-hints.js` | Solves every board using hints only; fails on any unsound step |
+| `scripts/verify-score.js` | The score breakdown adds up to `scoreFor` |
 | `scripts/verify-season.js` | Season boundary dates, greetings, an accessory for every pet |
 | `scripts/verify-rules.js` | Allowed/denied cases for `firestore.rules`, run inside the Firestore emulator |
 | `firestore.rules` | Username registry, profiles, create-only daily results |
@@ -107,6 +108,7 @@ results are rejected by the old rules.
   swipeable day strip (up to 60 days) or the date button, which opens a month calendar (`pickDate`).
   Lists come from `boardFor(date, mode, diff)`. Score Attack rows show solve time, hearts left and hints (only when above zero);
   Time Attack rows show hearts left and hints.
+- **Score breakdown** (`scoreParts` in `puzzle.js`, `calcHtml` in `app.js`): shown on the result sheet and under a tapped leaderboard row (not All-time). Speed bonus is derived from the stored score so lines always add up; `scripts/verify-score.js` checks that.
 - **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar. `load()` shows it
   only if the fetch takes longer than 150 ms, and a token guards against stale responses. Static under
   `prefers-reduced-motion`.

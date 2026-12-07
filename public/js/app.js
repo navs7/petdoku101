@@ -1,4 +1,4 @@
-import { getPuzzle, configFor, DIFFS, levelFor, dateKey, parseKey, addDays, scoreFor, fmtTime } from './puzzle.js';
+import { getPuzzle, configFor, DIFFS, levelFor, dateKey, parseKey, addDays, scoreFor, scoreParts, fmtTime } from './puzzle.js';
 import { ANIMALS, pet, mountSprite } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { nextHint, applyHint, unitCells } from './hints.js';
@@ -396,10 +396,21 @@ function ranks() {
         rows.innerHTML = list.map((u, i) => {
           const val = R.tab === 'season' ? `${u.totalPoints}` : R.tab === 'level' ? `${u.score}` : fmtTime(u.adj);
           const sub = R.tab === 'season' ? `${u.solved || 0} solved · ${u.streak || 0} day streak` : R.tab === 'level' ? `${u.diff ? '' : lvlTag(lvlCfg(R.date, R.diff, u))}${fmtTime(u.ms)} · ${heartsLeft(u.mistakes)}${u.hints ? ` · ${u.hints} ${u.hints === 1 ? 'hint' : 'hints'}` : ''}` : `${heartsLeft(u.mistakes)} · ${u.hints || 0} ${u.hints === 1 ? 'hint' : 'hints'}`;
-          return `<div class="row ${u.uid === mine ? 'me' : ''}" style="animation-delay:${i * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></div>`;
+          const tag = R.tab === 'season' ? 'div' : 'button'; // a single game can be opened to show how it was scored
+          return `<${tag} class="row ${u.uid === mine ? 'me' : ''}" ${tag === 'button' ? `type="button" data-row="${i}" aria-expanded="false"` : ''} style="animation-delay:${i * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></${tag}>`;
         }).join('');
+        const { tab, date, diff } = R; // the board these rows belong to
+        load.calc = (i) => calcHtml(tab, tab === 'level' ? lvlCfg(date, diff, list[i]) : null, list[i]);
       };
       el.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-row]');
+        if (row) {
+          const opening = row.getAttribute('aria-expanded') !== 'true';
+          $$('.calc', el).forEach((c) => c.remove());
+          $$('[data-row]', el).forEach((b) => b.setAttribute('aria-expanded', 'false'));
+          if (opening) { row.setAttribute('aria-expanded', 'true'); row.insertAdjacentHTML('afterend', load.calc(+row.dataset.row)); }
+          return;
+        }
         const d = e.target.closest('[data-dd]');
         const f = e.target.closest('[data-f]');
         if (f) { const k = f.dataset.f; if (DIFFS[k]) { R.tab = 'level'; R.diff = k; } else R.tab = k; $$('[data-f]', el).forEach((b) => b.setAttribute('aria-selected', b === f)); load(); }
@@ -848,6 +859,14 @@ async function checkWin() {
 }
 
 // ---------------- result + share ----------------
+// "How this result was built" block (result sheet and leaderboard rows). `r` comes from our history or from cleanEntry.
+function calcHtml(mode, cfg, r) {
+  const { lines, total } = scoreParts(mode, cfg, r), time = mode !== 'level';
+  const amount = (v, i) => (time ? (i ? '+' : '') + fmtTime(v) : !i ? v : v < 0 ? '−' + -v : '+' + v);
+  const line = ([label, v], i) => `<div><dt>${label}${!time && i === 1 ? ' · ' + fmtTime(r.ms) : ''}</dt><dd class="${v < 0 || (time && i) ? 'cut' : i ? 'add' : ''}">${amount(v, i)}</dd></div>`;
+  return `<dl class="calc">${lines.map(line).join('')}<div class="sum"><dt>${time ? 'Final time' : 'Score'}</dt><dd>${time ? fmtTime(total) : total}</dd></div>${time ? `<div><dt>Points earned</dt><dd>+${r.score}</dd></div>` : ''}</dl>`;
+}
+
 // What the star rating means. Score Attack: clean play (wrong pets + hints). Time Attack: final time.
 const starNote = (mode, n) => (mode === 'level'
   ? ['', '1 star: 3 or more wrong pets or hints', '2 stars: 1 or 2 wrong pets or hints', '3 stars: no wrong pets and no hints'][n]
@@ -861,6 +880,7 @@ async function resultSheet(mode, date, d, fromHome, diff, fresh = []) {
       ${hearts(Math.max(0, LIVES - d.mistakes))}
       <p class="sub">${mode === 'level' ? 'Score Attack · ' + lvlName(lvlCfg(date, diff, d)) : 'Time Attack'} · Puzzle ${d.level} · ${fmtDate(date)}${ranked ? '' : ' · practice'}</p>
       <div class="facts"><div><b>${mode === 'level' ? d.score : fmtTime(d.adj)}</b><span>${mode === 'level' ? 'points' : 'final time'}</span></div><div><b>${fmtTime(d.ms)}</b><span>solve time</span></div><div><b>${d.hints}</b><span>${d.hints === 1 ? 'hint used' : 'hints used'}</span></div></div>
+      ${calcHtml(mode, mode === 'level' ? lvlCfg(date, diff, d) : null, d)}
       <p class="sub" id="rk">${ranked ? 'Checking your rank…' : ''}</p>
       ${fresh.length ? `<div class="unlock"><b>${fresh.length === 1 ? 'New badge unlocked!' : fresh.length + ' new badges unlocked!'}</b>${fresh.map(([e, n, r], k) => `<div style="animation-delay:${k * 150}ms"><i>${e}</i><span><b>${n}</b>${r}</span></div>`).join('')}</div>` : ''}
       ${!fromHome && S.be.link && !S.be.linked() && S.today <= SAVE_PROMO_END ? '<div class="savebox"><b>Keep your progress</b><p>Your streak and results are lost if this browser clears its data. Sign in with Google to keep them.</p><button class="btn" data-save>Sign in with Google</button></div>' : ''}

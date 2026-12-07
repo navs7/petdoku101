@@ -692,7 +692,9 @@ function undo() {
   for (let k = G.undo.length - 1; k >= 0; k--) {
     const u = G.undo[k];
     if (G.cells[u.i] !== u.nv) continue;
-    G.undo.splice(k, 1); G.cells[u.i] = u.v; paint(); persist(); return;
+    const step = u.g ? G.undo.filter((x) => x.g === u.g) : [u];
+    for (const x of step) if (G.cells[x.i] === x.nv) G.cells[x.i] = x.v;
+    G.undo = G.undo.filter((x) => !step.includes(x)); paint(); persist(); return;
   }
   toast('Nothing to undo. Only white ✕ notes can be undone; pets and red ✕ are final.');
 }
@@ -774,6 +776,7 @@ function endHint(apply) {
   $('#hm').hidden = true; $('#hb').hidden = true; $('#st').hidden = false; $('.tools').hidden = false;
   if (apply) {
     applyHint(G.cells, hv.h);
+    for (const i of hv.h.todo) G.undo.push({ i, v: 0, nv: 1, g: hv.h }); // one Undo takes back all of a hint's ✕ (todo is empty for a pet)
     if (hv.h.kind === 'single' || hv.h.kind === 'reveal') G.pop = hv.h.i;
     paint(); persist(); checkWin();
   } else paint();

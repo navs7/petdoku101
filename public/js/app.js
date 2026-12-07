@@ -395,7 +395,7 @@ function ranks() {
         if (!list.length) { rows.innerHTML = `<div class="empty">${pet(4)}<p>No one has finished yet.<br>Be the first on the board.</p></div>`; return; }
         rows.innerHTML = list.map((u, i) => {
           const val = R.tab === 'season' ? `${u.totalPoints}` : R.tab === 'level' ? `${u.score}` : fmtTime(u.adj);
-          const sub = R.tab === 'season' ? `${u.solved || 0} solved · ${u.streak || 0} day streak` : R.tab === 'level' ? `${u.diff ? '' : lvlTag(lvlCfg(R.date, R.diff, u))}${fmtTime(u.ms)} · ${heartsLeft(u.mistakes)}` : `${heartsLeft(u.mistakes)} · ${u.hints || 0} ${u.hints === 1 ? 'hint' : 'hints'}`;
+          const sub = R.tab === 'season' ? `${u.solved || 0} solved · ${u.streak || 0} day streak` : R.tab === 'level' ? `${u.diff ? '' : lvlTag(lvlCfg(R.date, R.diff, u))}${fmtTime(u.ms)} · ${heartsLeft(u.mistakes)}${u.hints ? ` · ${u.hints} ${u.hints === 1 ? 'hint' : 'hints'}` : ''}` : `${heartsLeft(u.mistakes)} · ${u.hints || 0} ${u.hints === 1 ? 'hint' : 'hints'}`;
           return `<div class="row ${u.uid === mine ? 'me' : ''}" style="animation-delay:${i * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></div>`;
         }).join('');
       };

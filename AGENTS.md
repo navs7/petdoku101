@@ -105,7 +105,7 @@ results are rejected by the old rules.
 - **Leaderboard** (`ranks`): one row of filter chips (`.filt`, `data-f`): Easy, Moderate, Hard, Time, All-time.
   The three level chips set `S.rank.tab = 'level'` plus `S.rank.diff`. Date is chosen with arrows, a
   swipeable day strip (up to 60 days) or the date button, which opens a month calendar (`pickDate`).
-  Lists come from `boardFor(date, mode, diff)`. Score Attack rows show solve time and hearts left;
+  Lists come from `boardFor(date, mode, diff)`. Score Attack rows show solve time, hearts left and hints (only when above zero);
   Time Attack rows show hearts left and hints.
 - **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar. `load()` shows it
   only if the fetch takes longer than 150 ms, and a token guards against stale responses. Static under

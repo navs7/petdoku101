@@ -89,12 +89,11 @@ const lvlTag = (c) => `<em class="lvt old">old ${c.size}×${c.size} board</em>`;
 const lvlName = (c) => `${c.name} ${c.size}×${c.size}`;
 // Ranked list for one game. Old Score Attack results are merged into the level they count for.
 async function boardFor(date, mode, diff) {
-  let list = await S.be.board(`${date}_${slot(mode, diff)}`);
-  if (mode === 'level' && date <= LEGACY_END && legacyDiff(date) === diff) {
-    const old = await S.be.board(`${date}_level`), seen = new Set(list.map((u) => u.uid));
-    list = [...list, ...old.filter((u) => !seen.has(u.uid))].sort((x, y) => x.sortKey - y.sortKey);
-  }
-  return list;
+  const legacy = mode === 'level' && date <= LEGACY_END && legacyDiff(date) === diff;
+  const [list, old] = await Promise.all([S.be.board(`${date}_${slot(mode, diff)}`), legacy ? S.be.board(`${date}_level`) : []]);
+  if (!old.length) return list;
+  const seen = new Set(list.map((u) => u.uid));
+  return [...list, ...old.filter((u) => !seen.has(u.uid))].sort((x, y) => x.sortKey - y.sortKey);
 }
 const fmtDate = (k, o = { weekday: 'short', day: 'numeric', month: 'short' }) => parseKey(k).toLocaleDateString(undefined, o);
 
@@ -389,7 +388,7 @@ function ranks() {
             const val = tab === 'season' ? `${u.totalPoints}` : tab === 'level' ? `${u.score}` : fmtTime(u.adj);
             const sub = tab === 'season' ? `${u.solved || 0} solved · ${u.streak || 0} day streak` : tab === 'level' ? `${u.diff ? '' : lvlTag(lvlCfg(date, diff, u))}${fmtTime(u.ms)} · ${heartsLeft(u.mistakes)}${u.hints ? ` · ${u.hints} ${u.hints === 1 ? 'hint' : 'hints'}` : ''}` : `${heartsLeft(u.mistakes)} · ${u.hints || 0} ${u.hints === 1 ? 'hint' : 'hints'}`;
             const tag = tab === 'season' ? 'div' : 'button'; // a single game can be opened to show how it was scored
-            return `<${tag} class="row ${u.uid === mine ? 'me' : ''}" ${tag === 'button' ? `type="button" data-row="${i}" aria-expanded="false"` : ''} style="animation-delay:${i * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></${tag}>`;
+            return `<${tag} class="row ${u.uid === mine ? 'me' : ''}" ${tag === 'button' ? `type="button" data-row="${i}" aria-expanded="false"` : ''} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></${tag}>`;
           }).join('');
           load.calc = (i) => calcHtml(tab, tab === 'level' ? lvlCfg(date, diff, list[i]) : null, list[i]);
         };

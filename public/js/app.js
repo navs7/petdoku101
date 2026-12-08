@@ -351,12 +351,13 @@ function cal() {
 // ---------------- ranks ----------------
 // Loading state for a leaderboard: pets hopping across a lane above an indeterminate progress bar.
 const runner = (label = 'Fetching scores…') => `<div class="runner" role="status"><div class="lane" aria-hidden="true">${[0, 3, 2, 5].map((p, k) => `<span style="--k:${k}">${pet(p)}</span>`).join('')}</div><div class="bar" aria-hidden="true"><i></i></div><p>${label}</p></div>`;
+const rankSeen = new Map(); // lists already fetched this visit, shown at once while a fresh copy loads
 function ranks() {
   const R = S.rank;
   return {
     html: `<h1 class="title">Leaderboard</h1>
       <div class="filt" role="tablist" aria-label="Leaderboard">${[...LEVELS.map((k) => [k, DIFFS[k].name]), ['time', 'Time'], ['season', 'All-time']].map(([k, l]) => `<button role="tab" class="${k}" data-f="${k}" aria-selected="${(R.tab === 'level' ? R.diff : R.tab) === k}">${l}</button>`).join('')}</div>
-      <div id="db"></div><div class="rows" id="rows">${runner()}</div>`,
+      <div id="db"></div><div class="rows" id="rows"></div>`,
     bind(el) {
       const load = async () => {
         const db = $('#db'), rows = $('#rows'), mine = S.me.uid, token = (load.t = (load.t || 0) + 1);
@@ -381,26 +382,44 @@ function ranks() {
           const ds = $('#ds'), on = $('[aria-pressed="true"]', ds);
           if (on) ds.scrollLeft = on.offsetLeft - (ds.clientWidth - on.offsetWidth) / 2;
         }
-        let list = [];
+        const { tab, date, diff } = R; // the board these rows belong to
+        const draw = (list, pts) => {
+          if (!list.length) { rows.innerHTML = `<div class="empty">${pet(4)}<p>No one has finished yet.<br>Be the first on the board.</p></div>`; return; }
+          rows.innerHTML = list.map((u, i) => {
+            const val = tab === 'season' ? `${u.totalPoints}` : tab === 'level' ? `${u.score}` : fmtTime(u.adj);
+            const sub = tab === 'season' ? `${u.solved || 0} solved · ${u.streak || 0} day streak` : tab === 'level' ? `${u.diff ? '' : lvlTag(lvlCfg(date, diff, u))}${fmtTime(u.ms)} · ${heartsLeft(u.mistakes)}${u.hints ? ` · ${u.hints} ${u.hints === 1 ? 'hint' : 'hints'}` : ''}` : `${heartsLeft(u.mistakes)} · ${u.hints || 0} ${u.hints === 1 ? 'hint' : 'hints'}`;
+            const tag = tab === 'season' ? 'div' : 'button'; // a single game can be opened to show how it was scored
+            return `<${tag} class="row ${u.uid === mine ? 'me' : ''}" ${tag === 'button' ? `type="button" data-row="${i}" aria-expanded="false"` : ''} style="animation-delay:${i * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></${tag}>`;
+          }).join('');
+          load.calc = (i) => calcHtml(tab, tab === 'level' ? lvlCfg(date, diff, list[i]) : null, list[i]);
+        };
+        // Level tags arrive after the rows; add them in place so an open breakdown stays open.
+        const tagLevels = (list, pts) => $$('.row .nm', rows).forEach((nm, i) => {
+          const xp = pts[list[i].uid];
+          if (xp == null) return;
+          let em = $('.lvc', nm);
+          if (!em) { em = document.createElement('em'); em.className = 'lvc'; $('small', nm).before(em); }
+          em.textContent = `Lv ${levelOf(xp)}`;
+        });
+        const key = tab === 'season' ? tab : `${tab}|${date}|${tab === 'level' ? diff : ''}`;
+        const had = rankSeen.get(key);
+        let wait;
+        if (had) draw(had.list, had.pts);
         // show the loader only if the scores take a moment, so a fast answer doesn't flash it
-        const wait = setTimeout(() => { if (token === load.t) rows.innerHTML = runner(); }, 150);
-        let pts = {};
-        try {
-          list = R.tab === 'season' ? await S.be.season() : await boardFor(R.date, R.tab, R.diff);
-          pts = R.tab === 'season' ? Object.fromEntries(list.map((u) => [u.uid, u.totalPoints])) : await S.be.points(list.map((u) => u.uid)).catch(() => ({}));
-        }
-        catch (e) { clearTimeout(wait); console.error(e); if (token !== load.t) return; rows.innerHTML = `<div class="empty">Could not load the board.</div>`; return; }
+        else wait = setTimeout(() => { if (token === load.t) rows.innerHTML = runner(); }, 150);
+        let list;
+        try { list = tab === 'season' ? await S.be.season() : await boardFor(date, tab, diff); }
+        catch (e) { clearTimeout(wait); console.error(e); if (token === load.t && !had) rows.innerHTML = `<div class="empty">Could not load the board.</div>`; return; }
         clearTimeout(wait);
         if (token !== load.t) return;
-        if (!list.length) { rows.innerHTML = `<div class="empty">${pet(4)}<p>No one has finished yet.<br>Be the first on the board.</p></div>`; return; }
-        rows.innerHTML = list.map((u, i) => {
-          const val = R.tab === 'season' ? `${u.totalPoints}` : R.tab === 'level' ? `${u.score}` : fmtTime(u.adj);
-          const sub = R.tab === 'season' ? `${u.solved || 0} solved · ${u.streak || 0} day streak` : R.tab === 'level' ? `${u.diff ? '' : lvlTag(lvlCfg(R.date, R.diff, u))}${fmtTime(u.ms)} · ${heartsLeft(u.mistakes)}${u.hints ? ` · ${u.hints} ${u.hints === 1 ? 'hint' : 'hints'}` : ''}` : `${heartsLeft(u.mistakes)} · ${u.hints || 0} ${u.hints === 1 ? 'hint' : 'hints'}`;
-          const tag = R.tab === 'season' ? 'div' : 'button'; // a single game can be opened to show how it was scored
-          return `<${tag} class="row ${u.uid === mine ? 'me' : ''}" ${tag === 'button' ? `type="button" data-row="${i}" aria-expanded="false"` : ''} style="animation-delay:${i * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></${tag}>`;
-        }).join('');
-        const { tab, date, diff } = R; // the board these rows belong to
-        load.calc = (i) => calcHtml(tab, tab === 'level' ? lvlCfg(date, diff, list[i]) : null, list[i]);
+        const known = tab === 'season' ? Object.fromEntries(list.map((u) => [u.uid, u.totalPoints])) : had?.pts || {};
+        if (!had || JSON.stringify(list) !== JSON.stringify(had.list)) draw(list, known);
+        rankSeen.set(key, { list, pts: known });
+        if (tab === 'season' || !list.length) return;
+        const pts = await S.be.points(list.map((u) => u.uid)).catch(() => null);
+        if (!pts) return;
+        rankSeen.set(key, { list, pts });
+        if (token === load.t) tagLevels(list, pts);
       };
       el.addEventListener('click', (e) => {
         const row = e.target.closest('[data-row]');
@@ -847,6 +866,7 @@ async function checkWin() {
   if (!G.practice) {
     try {
       S.me = await S.be.submit(`${date}_${slot(mode, diff)}`, { mode, date, level: G.level, ...(G.diff ? { diff: G.diff } : {}), score: r.score, sortKey: r.sortKey, adj: r.adj, ms: rec.ms, mistakes: rec.mistakes, hints: rec.hints, stars: r.stars, avatar: S.me.avatar || 0, at: Date.now() }, S.today);
+      rankSeen.clear(); // a saved list would be missing this result
     } catch (e) { toast(e.message === 'already' ? 'Already ranked for this puzzle' : 'Saved locally; could not reach the leaderboard'); }
   }
   const fresh = earnedBadges().filter((b) => !had.has(b[1]));

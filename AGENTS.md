@@ -110,8 +110,11 @@ results are rejected by the old rules.
   Time Attack rows show hearts left and hints.
 - **Score breakdown** (`scoreParts` in `puzzle.js`, `calcHtml` in `app.js`): shown on the result sheet and under a tapped leaderboard row (not All-time). Speed bonus is derived from the stored score so lines always add up; `scripts/verify-score.js` checks that.
 - **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar. `load()` shows it
-  only if the fetch takes longer than 150 ms, and a token guards against stale responses. Static under
-  `prefers-reduced-motion`.
+  only for a list not yet seen and only if the fetch takes longer than 150 ms, and a token guards against stale
+  responses. Static under `prefers-reduced-motion`.
+- **Leaderboard loading**: `rankSeen` keeps each fetched list for the page visit. A seen list is drawn at once,
+  refetched, and redrawn only if it changed. Rows are drawn before `points()` returns; `tagLevels` then adds the
+  `Lv` tags in place so an open score breakdown stays open. The result sheet's rank lookup does not use this cache, and submitting a result clears it.
 - **Me** (`me`): level ring from `totalPoints` (`levelOf`: level L starts at 400 x (L-1)^2; `RANKS` names), compact streak card with a 7-day strip, 20 badges (`badgeList`: add one by adding a row; keep the grid at 20; a dot marks new ones, tracked in `purr:badges:<uid>`; tap shows the rule via `data-bdg`), stat tiles. Badges come from `hist()` (ranked only, via `myGames`), so they depend on local history (`restoreHist` after a sign-in). The leaderboard rows show `Lv N` from `S.be.points(uids)` (one `in` query per 30 players; the all-time tab reuses its own totals).
 - **Result sheet** (`resultSheet(mode, date, rec, fromHome, diff, fresh)`): the rank line is a highlighted box (`.rankbox`, gold for the top three); `fresh` lists badges this solve unlocked (`checkWin` compares `earnedBadges()` before and after saving the result) and shows them in a green "unlocked" box; a "Keep your progress" box for unlinked players until `SAVE_PROMO_END` (9 Dec 2026), stars with a one-line explanation (`starNote`), hearts, three facts
   (score or final time, solve time, hints used), rank, Share, See leaderboard, Other levels (Score Attack), Done.

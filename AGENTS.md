@@ -165,6 +165,11 @@ Sign-in is anonymous, so treat every Firestore document written by another playe
   If you change what `checkWin` submits, what `createProfile` writes, or `scoreFor`, change the rules and
   `scripts/verify-rules.js` in the same commit, run `npm run test:rules`, and deploy rules with hosting.
 - Profile stats only change in a batch with a new result; the profile's `lastGame` field names that result so the rules can check it.
+- **Submitting** (`send` and `resend` in `app.js`, `submit` in `backend.js`): `submit` is a transaction that reads the profile from the server,
+  so another tab or device cannot make the stats stale, and it fails rather than queues when offline. `lastDate` is the puzzle's date, not the
+  send date. History records get `sent: true` once the server has them; `resend` (boot, back to the tab, back online) retries unsent ranked
+  ones from the last three days, oldest first. The rules accept about one day either side of the server's date. A result sent after a newer
+  day was recorded keeps `lastDate` and `streak` as they were (a streak already reset by the missing day is not repaired).
 - **Google sign-up** (optional): `link()` keeps the anonymous uid; `signIn()` on onboarding returns to an existing player and `restoreHist()` rebuilds
   `purr:hist` from the player's ranked entries (`history()`, collection-group query on `uid`, so the rules have a `/{path=**}/entries/{uid}` read
   and `firestore.indexes.json` an `entries.uid` override; deploy `--only hosting,firestore`). Needs Google enabled in the console. The two hosting

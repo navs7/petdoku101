@@ -102,6 +102,14 @@ await bad('Time Attack rank key below the real time', { sortKey: 1 }, 'level_har
 await expect(D, 'Time Attack: adjusted time without penalties', 'u1', [create(`days/${TODAY}_time/entries/u1`, entry('u1', 'alice', 'time', { mistakes: 2, hints: 2, set: { adj: 1000, sortKey: 1000, score: 997 } }))]);
 await expect(D, 'not signed in', 'ANON', [create(`days/${TODAY}_time/entries/ANON`, entry('ANON', 'alice', 'time'))]);
 
+// ---- a result sent late, after a newer day was recorded ----
+await expect(A, 'third player signs up', 'u3', signUp('u3', 'carol'));
+await expect(A, 'today first', 'u3', result('u3', 'carol', 'level_easy', {}));
+const late = { totalPoints: entry('u3', 'carol', 'level_easy').score, solved: 1 };
+await expect(D, 'late result also lengthening the streak', 'u3', result('u3', 'carol', 'level_moderate', late, { date: day(-1), stats: { lastDate: TODAY, streak: 2, bestStreak: 2 } }));
+await expect(D, 'late result claiming a later date', 'u3', result('u3', 'carol', 'level_moderate', late, { date: day(-1), stats: { lastDate: day(1) } }));
+await expect(A, 'late result keeping date and streak', 'u3', result('u3', 'carol', 'level_moderate', late, { date: day(-1), stats: { lastDate: TODAY } }));
+
 // ---- nothing can be changed or removed afterwards ----
 await expect(D, 'edit a result', 'u1', [update(`days/${TODAY}_level_easy/entries/u1`, { score: 500 })]);
 await expect(D, 'delete a result', 'u1', [{ delete: `${ROOT}/days/${TODAY}_level_easy/entries/u1` }]);

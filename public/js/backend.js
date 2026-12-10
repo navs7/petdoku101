@@ -9,13 +9,16 @@ const ls = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } },
 };
 
-function nextStats(profile, entry, today) {
+function nextStats(profile, entry) {
+  const today = entry.date; // the puzzle's day, which can be before the day it is sent
+  const totals = { totalPoints: (profile.totalPoints || 0) + entry.score, solved: (profile.solved || 0) + 1 };
+  // a result sent late, after a newer day was recorded, must not move the streak backwards
+  if (profile.lastDate > today) return { streak: profile.streak, bestStreak: profile.bestStreak, lastDate: profile.lastDate, ...totals };
   const yesterday = (() => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() - 1); return d.toLocaleDateString('sv'); })();
   let streak = profile.streak || 0;
   if (profile.lastDate !== today) streak = profile.lastDate === yesterday ? streak + 1 : 1;
   return {
-    streak, bestStreak: Math.max(profile.bestStreak || 0, streak), lastDate: today,
-    totalPoints: (profile.totalPoints || 0) + entry.score, solved: (profile.solved || 0) + 1,
+    streak, bestStreak: Math.max(profile.bestStreak || 0, streak), lastDate: today, ...totals,
   };
 }
 
@@ -53,11 +56,11 @@ function localBackend() {
       return p;
     },
     async setAvatar(avatar) { const u = users(); u[me].avatar = avatar; ls.set('purr:users', u); return u[me]; },
-    async submit(dayId, entry, today) {
+    async submit(dayId, entry) {
       const key = 'purr:entries:' + dayId; const all = ls.get(key, {});
       if (all[me]) throw new Error('already');
       all[me] = { ...entry, uid: me, username: users()[me].username }; ls.set(key, all);
-      const u = users(); u[me] = { ...u[me], ...nextStats(u[me], entry, today) }; ls.set('purr:users', u);
+      const u = users(); u[me] = { ...u[me], ...nextStats(u[me], entry) }; ls.set('purr:users', u);
       return u[me];
     },
     async board(dayId) { return Object.values(ls.get('purr:entries:' + dayId, {})).map(cleanEntry).sort((a, b) => a.sortKey - b.sortKey).slice(0, 50); },
@@ -130,13 +133,18 @@ async function firebaseBackend() {
       return (profile = p);
     },
     async setAvatar(avatar) { await F.updateDoc(F.doc(db, 'users', uid), { avatar }); return (profile = { ...profile, avatar }); },
-    async submit(dayId, entry, today) {
-      const stats = { ...nextStats(profile, entry, today), lastGame: dayId }; // lastGame lets the rules tie these stats to the new entry
-      const b = F.writeBatch(db); // entry is create-only, so a replay fails the whole batch
-      b.set(F.doc(db, 'days', dayId, 'entries', uid), { ...entry, uid, username: profile.username });
-      b.update(F.doc(db, 'users', uid), stats);
-      try { await b.commit(); } catch (e) { throw new Error('already'); }
-      return (profile = { ...profile, ...stats });
+    // A transaction reads the profile from the server, so stats cannot be stale after a solve in another
+    // tab or device. It fails (does not queue) when offline, and the app sends the result again later.
+    async submit(dayId, entry) {
+      const userRef = F.doc(db, 'users', uid), entryRef = F.doc(db, 'days', dayId, 'entries', uid);
+      return (profile = await F.runTransaction(db, async (tx) => {
+        const me = (await tx.get(userRef)).data();
+        if ((await tx.get(entryRef)).exists()) throw new Error('already');
+        const stats = { ...nextStats(me, entry), lastGame: dayId }; // lastGame lets the rules tie these stats to the new entry
+        tx.set(entryRef, { ...entry, uid, username: me.username });
+        tx.update(userRef, stats);
+        return { ...me, ...stats };
+      }));
     },
     async board(dayId) {
       const q = F.query(F.collection(db, 'days', dayId, 'entries'), F.orderBy('sortKey'), F.limit(50));

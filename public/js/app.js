@@ -57,6 +57,36 @@ async function restoreHist() {
     saveHist(h);
   } catch { toast('Signed in, but past results could not be loaded'); }
 }
+// Send one ranked result. `sent` on the history record stops it being sent again.
+const inFlight = new Set(); // so resend leaves alone a result that is being sent right now
+async function send(date, game, rec) {
+  const mark = () => { const h = hist(); if (h[date]?.[game]) { h[date][game].sent = true; saveHist(h); } };
+  const { level, diff, score, sortKey, adj, ms, mistakes, hints, stars } = rec;
+  inFlight.add(`${date}_${game}`);
+  try {
+    S.me = await S.be.submit(`${date}_${game}`, { mode: game === 'time' ? 'time' : 'level', date, level, ...(diff ? { diff } : {}), score, sortKey, adj, ms, mistakes, hints, stars, avatar: S.me.avatar || 0, at: Date.now() });
+  } catch (e) { if (e.message === 'already') mark(); throw e; }
+  finally { inFlight.delete(`${date}_${game}`); }
+  mark();
+  rankSeen.clear(); // a saved list would be missing this result
+}
+// Results that never reached the server (offline, app closed too soon, a rejected write) are sent again.
+// The rules accept only about a day either side of the server's date, so older ones cannot be recovered.
+let resending = null;
+function resend() {
+  return (resending ||= (async () => {
+    let added = 0;
+    for (const date of [-2, -1, 0].map((n) => addDays(S.today, n))) { // oldest first, so the streak builds in order
+      for (const [game, rec] of Object.entries(hist()[date] || {})) {
+        if (rec.practice || rec.sent || game === 'level' || inFlight.has(`${date}_${game}`)) continue;
+        try { await send(date, game, rec); added++; } catch (e) { if (e.message !== 'already') console.warn('Result not sent', date, game, e); }
+      }
+    }
+    if (!added) return;
+    toast(`${added} missing ${added === 1 ? 'result' : 'results'} added to the leaderboard`, 5000);
+    if (!inGame() && !$('.scrim') && !$('.howto')) go(S.tab);
+  })().finally(() => { resending = null; }));
+}
 const LIVES = 3;
 const hearts = (left) => `<div class="lives" aria-label="${left} of ${LIVES} lives left">${[...Array(LIVES)].map((_, k) => `<i class="${k < left ? 'on' : ''}">♥</i>`).join('')}</div>`;
 // small inline hearts (leaderboard rows): lives left after `mistakes` wrong guesses
@@ -162,11 +192,14 @@ async function boot() {
   S.me ? go('home') : onboarding();
   if (S.be.back === 'link') toast('Progress saved to your Google account');
   else if (S.be.back === 'in' && !S.me) toast(NO_PLAYER, 6000);
+  if (S.me) resend();
+  addEventListener('online', () => { if (S.me) resend(); });
   // Leaving the app does not stop the clock (only the player does). Save on the way out, because the phone
   // may close a background page, and catch the display up on the way back.
   document.addEventListener('visibilitychange', () => {
     S.today = dateKey();
     refreshSeason();
+    if (!document.hidden && S.me) resend();
     if (document.hidden) persist();
     else if (G) tick();
     else if (!inGame() && S.me) go(S.tab);
@@ -863,10 +896,9 @@ async function checkWin() {
   const h = hist(); (h[date] ||= {})[slot(mode, diff)] = rec; saveHist(h);
   buzz([20, 40, 20]);
   if (!G.practice) {
-    try {
-      S.me = await S.be.submit(`${date}_${slot(mode, diff)}`, { mode, date, level: G.level, ...(G.diff ? { diff: G.diff } : {}), score: r.score, sortKey: r.sortKey, adj: r.adj, ms: rec.ms, mistakes: rec.mistakes, hints: rec.hints, stars: r.stars, avatar: S.me.avatar || 0, at: Date.now() }, S.today);
-      rankSeen.clear(); // a saved list would be missing this result
-    } catch (e) { toast(e.message === 'already' ? 'Already ranked for this puzzle' : 'Saved locally; could not reach the leaderboard'); }
+    const sending = send(date, slot(mode, diff), rec)
+      .catch((e) => toast(e.message === 'already' ? 'Already ranked for this puzzle' : 'Not sent yet. Open the app online today to rank it.', 5000));
+    await Promise.race([sending, new Promise((done) => setTimeout(done, 5000))]); // a slow network must not hold back the result sheet
   }
   const fresh = earnedBadges().filter((b) => !had.has(b[1]));
   // not over another board, if the player has already left and opened one

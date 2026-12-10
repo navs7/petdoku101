@@ -52,7 +52,9 @@ service cloud.firestore {
       return d.diff(old).affectedKeys().hasOnly(['streak', 'bestStreak', 'lastDate', 'totalPoints', 'solved', 'lastGame'])
         && d.lastGame is string
         && !exists(entry) && existsAfter(entry)
-        && d.lastDate == d.lastGame[0:10]
+        // A result sent late, after a newer day was recorded, leaves the date and streak as they were.
+        && (d.lastDate == d.lastGame[0:10]
+          || (d.lastDate == old.lastDate && d.lastDate > d.lastGame[0:10] && d.streak == old.streak))
         && d.solved == old.get('solved', 0) + 1
         && d.totalPoints == old.get('totalPoints', 0) + getAfter(entry).data.score
         && d.streak is int && d.streak >= 1 && d.streak <= old.get('streak', 0) + 1

@@ -524,7 +524,7 @@ function friends() {
   return {
     html: `<h1 class="title">Friends</h1>
       <p class="sub">Send a request by username. When they accept, you can compare.</p>
-      <form class="addf field" id="addf"><div class="inp"><span class="at">@</span><input id="fname" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="their username" aria-label="Friend's username"></div><button class="btn" type="submit">Send</button></form>
+      <form class="addf field" id="addf"><div class="inp"><span class="at">@</span><input id="fname" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="their username" aria-label="Friend's username"></div><button class="btn" type="submit">Send</button><div class="sug" id="sug" role="listbox" aria-label="Matching usernames" hidden></div></form>
       <div class="rows" id="reqs"></div>
       <div class="rows" id="frows"></div>`,
     bind(el) {
@@ -545,9 +545,29 @@ function friends() {
           return `<${tag} class="row ${mine ? 'me' : ''}" ${mine ? '' : `type="button" data-f="${i}"`} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}<em class="lvc">Lv ${levelOf(u.totalPoints)}</em><small>${u.streak || 0} day streak · ${(u.solved || 0).toLocaleString()} solved</small></span><span class="val">${(u.totalPoints || 0).toLocaleString()}</span></${tag}>`;
         }).join('') : `<div class="empty">${pet(1)}<p>No friends yet.<br>Send a request above and start a rivalry.</p></div>`;
       };
+      // Suggestions while typing: usernames that start with the text, after a short pause.
+      const sug = $('#sug', el), fname = $('#fname', el);
+      let st = 0, sdone = 0;
+      const hide = () => { st++; sug.hidden = true; sug.innerHTML = ''; };
+      fname.addEventListener('input', () => {
+        const q = fname.value.trim().toLowerCase().replace(/^@/, ''), t = ++st;
+        if (!/^[a-z0-9_]{2,16}$/.test(q)) { sug.hidden = true; return; }
+        clearTimeout(sdone);
+        sdone = setTimeout(async () => {
+          let found;
+          try { found = (await S.be.searchUsers(q)).filter((u) => u.uid !== S.me.uid); } catch { return; }
+          if (t !== st) return;
+          const friend = new Set(shown.map((x) => x.uid));
+          sug.innerHTML = found.length ? found.map((u) => `<button type="button" role="option" data-pick="${esc(u.username)}" ${friend.has(u.uid) ? 'disabled' : ''}>${pet(u.avatar)}<span>@${esc(u.username)}<em class="lvc">Lv ${levelOf(u.totalPoints)}</em></span><small>${friend.has(u.uid) ? 'Friend' : incoming.some((r) => r.uid === u.uid) ? 'Accept' : 'Send request'}</small></button>`).join('') : '<p class="none">No player with that name</p>';
+          sug.hidden = false;
+        }, 250);
+      });
+      sug.addEventListener('mousedown', (e) => e.preventDefault()); // keep the field focused while tapping a suggestion
+      sug.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (!b || b.disabled) return; fname.value = b.dataset.pick; hide(); $('#addf', el).requestSubmit(); });
+      fname.addEventListener('blur', () => setTimeout(hide, 150));
       const accept = async (r) => { await S.be.acceptRequest(r.uid); toast(`You and @${r.username} are now friends`); load(); };
       $('#addf', el).addEventListener('submit', async (e) => {
-        e.preventDefault();
+        e.preventDefault(); hide();
         const inp = $('#fname', el), name = inp.value.trim().toLowerCase().replace(/^@/, '');
         if (!USERNAME_RE.test(name)) return toast('Enter a username: 3 to 16 letters, numbers or _');
         if (name === S.me.username) return toast('That is you');

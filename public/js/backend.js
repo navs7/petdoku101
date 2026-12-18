@@ -66,6 +66,7 @@ function localBackend() {
     async board(dayId) { return Object.values(ls.get('purr:entries:' + dayId, {})).map(cleanEntry).sort((a, b) => a.sortKey - b.sortKey).slice(0, 50); },
     async points(uids) { const u = users(); return Object.fromEntries(uids.filter((k) => u[k]).map((k) => [k, u[k].totalPoints || 0])); },
     async findUser(name) { const u = Object.values(users()).find((x) => x.username === name); return u ? cleanUser(u) : null; },
+    async searchUsers(prefix) { return Object.values(users()).filter((u) => u.username.startsWith(prefix)).slice(0, 6).map(cleanUser); },
     async friends() { const u = users(); return ls.get('purr:friends:' + me, []).filter((k) => u[k]).map((k) => cleanUser(u[k])); },
     // Requests wait in the receiver's list until they accept or decline; accepting makes the friendship mutual.
     async requests() { return ls.get('purr:reqs:' + me, []).map((r) => ({ uid: id(r.uid), username: name(r.username), avatar: int(r.avatar, 0, 8) })); },
@@ -192,6 +193,11 @@ async function firebaseBackend() {
       if (!n.exists()) return null;
       const u = await F.getDoc(F.doc(db, 'users', id(n.data().uid)));
       return u.exists() ? { ...cleanUser(u.data()), uid: u.id } : null;
+    },
+    // Usernames that start with `prefix` (a document-id range on the public registry), as profiles.
+    async searchUsers(prefix) {
+      const q = F.query(F.collection(db, 'usernames'), F.where(F.documentId(), '>=', prefix), F.where(F.documentId(), '<', prefix + '\uf8ff'), F.limit(6));
+      return profiles((await F.getDocs(q)).docs.map((d) => id(d.data().uid)));
     },
     async friends() { return profiles((await F.getDocs(F.collection(db, 'users', uid, 'friends'))).docs.map((d) => d.id)); },
     // Requests wait in users/{to}/requests/{from} until the receiver accepts (both friend entries are written in one batch) or declines.

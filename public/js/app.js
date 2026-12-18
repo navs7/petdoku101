@@ -13,6 +13,8 @@ const I = {
   cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
   trophy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 21h8"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
   adduser: '<circle cx="10" cy="8" r="4"/><path d="M2 21c1-4 4-6 8-6M18 8v6M15 11h6"/>',
   friends: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.8 0 4.5 1.3 5 4"/>',
   grid: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
@@ -562,9 +564,9 @@ function friends() {
     html: `<h1 class="title">Friends</h1>
       <p class="sub">Send a request by username. When they accept, you can compare.</p>
       <form class="addf field" id="addf"><div class="inp"><span class="at">@</span><input id="fname" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="their username" aria-label="Friend's username"></div><button class="btn" type="submit">Send</button><div class="sug" id="sug" role="listbox" aria-label="Matching usernames" hidden></div></form>
-      <div class="rows" id="reqs"></div>
-      <div class="rows" id="sentr"></div>
-      <div class="rows" id="frows"></div>`,
+      <section class="fsec" aria-labelledby="h-f"><header class="fsh"><h2 id="h-f">Your friends</h2><span class="cnt" id="n-f">0</span></header><div class="rows" id="frows"></div></section>
+      <section class="fsec" id="s-r" aria-labelledby="h-r" hidden><header class="fsh"><h2 id="h-r">Requests received</h2><span class="cnt" id="n-r">0</span></header><div class="rows" id="reqs"></div></section>
+      <section class="fsec" id="s-s" aria-labelledby="h-s" hidden><header class="fsh"><h2 id="h-s">Requests sent</h2><span class="cnt" id="n-s">0</span></header><div class="rows" id="sentr"></div></section>`,
     bind(el) {
       const list = $('#frows', el), box = $('#reqs', el), sbox = $('#sentr', el);
       let token = 0, shown = [], incoming = [], outgoing = [];
@@ -575,8 +577,12 @@ function friends() {
         clearTimeout(wait);
         if (t !== token) return;
         frs = null; reqAt = Date.now(); setBadge(incoming.length);
-        box.innerHTML = incoming.length ? `<p class="reqh">Friend requests</p>${incoming.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>wants to be friends</small></span><span class="acts"><button class="btn" data-acc="${i}">Accept</button><button class="btn ghost" data-dec="${i}" aria-label="Decline @${esc(r.username)}">Decline</button></span></div>`).join('')}` : '';
-        sbox.innerHTML = outgoing.length ? `<p class="reqh">Requests you sent</p>${outgoing.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>Waiting for a reply · sent ${fmtDate(dateKey(new Date(r.at)), { day: 'numeric', month: 'short' })}</small></span><span class="acts"><button class="btn ghost" data-cx="${i}" aria-label="Cancel request to @${esc(r.username)}">Cancel</button></span></div>`).join('')}` : '';
+        const sec = (id, n) => { $('#s-' + id, el).hidden = !n; $('#n-' + id, el).textContent = n; };
+        box.innerHTML = incoming.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>wants to be friends</small></span><span class="acts"><button class="ib ok" data-acc="${i}" aria-label="Accept @${esc(r.username)}">${ico(I.check)}</button><button class="ib" data-dec="${i}" aria-label="Decline @${esc(r.username)}">${ico(I.close)}</button></span></div>`).join('');
+        sec('r', incoming.length);
+        sbox.innerHTML = outgoing.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>Waiting for a reply · sent ${fmtDate(dateKey(new Date(r.at)), { day: 'numeric', month: 'short' })}</small></span><span class="acts"><button class="ib" data-cx="${i}" aria-label="Cancel request to @${esc(r.username)}">${ico(I.close)}</button></span></div>`).join('');
+        sec('s', outgoing.length);
+        $('#n-f', el).textContent = fl.length;
         // you and your friends, ranked by total points
         shown = [S.me, ...fl].sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0));
         list.innerHTML = fl.length ? shown.map((u, i) => {
@@ -642,65 +648,133 @@ function friends() {
   };
 }
 // Both players' ranked results from the last H2H_DAYS days, matched board by board.
+const GAMES = [['level_easy', 'Easy'], ['level_moderate', 'Moderate'], ['level_hard', 'Hard'], ['time', 'Time']];
 function h2h(a, b, from) {
   const keep = (l) => l.filter((e) => e.date >= from && e.game !== 'level');
   const A = keep(a), B = keep(b), theirs = new Map(B.map((e) => [e.date + e.game, e]));
-  let you = 0, them = 0, tie = 0, n = 0, msA = 0, msB = 0;
+  const rounds = []; // boards both played, oldest first; r: 1 you won, -1 they won, 0 level
+  let msA = 0, msB = 0;
   for (const e of A) {
     const f = theirs.get(e.date + e.game);
     if (!f) continue;
-    n++; msA += e.ms; msB += f.ms;
-    if (e.sortKey < f.sortKey) you++; else if (e.sortKey > f.sortKey) them++; else tie++;
+    msA += e.ms; msB += f.ms;
+    rounds.push({ date: e.date, game: e.game, r: e.sortKey < f.sortKey ? 1 : e.sortKey > f.sortKey ? -1 : 0 });
   }
+  rounds.sort((x, y) => (x.date + x.game < y.date + y.game ? -1 : 1));
+  const n = rounds.length, count = (r, g) => rounds.filter((x) => x.r === r && (!g || x.game === g)).length;
   const avg = (l, f) => (l.length ? l.reduce((t, e) => t + f(e), 0) / l.length : null);
-  const side = (l, ms) => ({ pts: avg(l, (e) => e.score), ms: n ? ms / n : null, clean: avg(l, (e) => (e.mistakes ? 0 : 100)), hints: avg(l, (e) => e.hints) });
   const days = [...Array(14)].map((_, i) => addDays(S.today, i - 13));
   const perDay = (l) => days.map((d) => l.filter((e) => e.date === d).reduce((t, e) => t + e.score, 0));
-  return { you, them, tie, n, a: side(A, msA), b: side(B, msB), days, ya: perDay(A), yb: perDay(B) };
+  const side = (l, ms) => {
+    const ys = perDay(l), best = Math.max(0, ...ys), real = l.filter((e) => e.ms > 0);
+    return { pts: avg(l, (e) => e.score), ms: n ? ms / n : null, fast: real.length ? Math.min(...real.map((e) => e.ms)) : null, clean: avg(l, (e) => (e.mistakes ? 0 : 100)), nohint: avg(l, (e) => (e.hints ? 0 : 100)), hints: avg(l, (e) => e.hints), games: l.length, ys, best, bestAt: best ? days[ys.indexOf(best)] : null };
+  };
+  let run = { who: 0, len: 0 }; // who has won the latest boards in a row
+  for (let i = rounds.length - 1; i >= 0 && rounds[i].r; i--) { if (run.len && rounds[i].r !== run.who) break; run = { who: rounds[i].r, len: run.len + 1 }; }
+  return { rounds, n, you: count(1), them: count(-1), tie: count(0), run, days, byGame: GAMES.map(([g, l]) => ({ l, you: count(1, g), them: count(-1, g), tie: count(0, g) })), a: side(A, msA), b: side(B, msB) };
 }
 async function compare(f, changed) {
-  const s = sheet(`<h2>You vs @${esc(f.username)}</h2><div id="cmp">${runner('Comparing…')}</div>`);
+  const s = sheet(`<h2>Head to head</h2><div id="cmp">${runner('Comparing…')}</div>`);
   const box = $('#cmp', s);
   let mine, theirs;
   try { [mine, theirs] = await Promise.all([S.be.entriesOf(S.me.uid), S.be.entriesOf(f.uid)]); }
   catch (e) { console.error(e); box.innerHTML = '<div class="empty">Could not load the comparison.</div>'; return; }
   if (!s.isConnected) return;
-  const r = h2h(mine, theirs, addDays(S.today, 1 - H2H_DAYS)), me = S.me;
+  const r = h2h(mine, theirs, addDays(S.today, 1 - H2H_DAYS)), me = S.me, N = esc(f.username);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dir = (x, y, d) => (x == null || y == null || x === y ? 0 : (x > y) === (d > 0) ? 1 : 2); // 1: you ahead, 2: they are
+  // ---- scoreboard rows
   const stats = [
     ['Points per game', r.a.pts, r.b.pts, 1, (v) => Math.round(v).toLocaleString()],
     ['Solve time, same boards', r.a.ms, r.b.ms, -1, fmtTime],
+    ['Fastest solve', r.a.fast, r.b.fast, -1, fmtTime],
     ['Games without a wrong pet', r.a.clean, r.b.clean, 1, (v) => Math.round(v) + '%'],
     ['Hints per game', r.a.hints, r.b.hints, -1, (v) => v.toFixed(1)],
+    ['Games played', r.a.games, r.b.games, 1, String],
     ['Day streak', me.streak || 0, f.streak, 1, String],
     ['Best streak', me.bestStreak || 0, f.bestStreak, 1, String],
     ['Level', levelOf(me.totalPoints), levelOf(f.totalPoints), 1, String],
-    ['Puzzles solved', me.solved || 0, f.solved, 1, (v) => v.toLocaleString()],
   ];
-  const bar = ([l, x, y, dir, fmt]) => {
+  const wins = [0, 0, 0];
+  stats.forEach((st) => { wins[dir(st[1], st[2], st[3])]++; });
+  const bar = ([l, x, y, d, fmt]) => {
     if (x == null || y == null) return `<div class="cmpr"><div class="cl"><span></span><b>${l}</b><span></span></div><p class="sub nodata">Not enough games yet</p></div>`;
-    const top = Math.max(x, y) || 1, win = x === y ? 0 : (x > y) === (dir > 0) ? 1 : 2, w = (v) => Math.max(3, Math.round((v / top) * 100));
-    return `<div class="cmpr"><div class="cl"><span class="${win === 1 ? 'w' : ''}">${fmt(x)}</span><b>${l}</b><span class="${win === 2 ? 'w' : ''}">${fmt(y)}</span></div>
-      <div class="cb"><div class="ta"><i class="${win === 1 ? 'w' : ''}" data-w="${w(x)}"></i></div><div class="tb"><i class="${win === 2 ? 'w' : ''}" data-w="${w(y)}"></i></div></div></div>`;
+    const top = Math.max(x, y) || 1, w = dir(x, y, d), len = (v) => Math.max(3, Math.round((v / top) * 100));
+    return `<div class="cmpr"><div class="cl"><span class="${w === 1 ? 'w a' : ''}">${fmt(x)}</span><b>${l}</b><span class="${w === 2 ? 'w b' : ''}">${fmt(y)}</span></div>
+      <div class="cb"><div class="ta"><i class="${w === 1 ? 'w' : ''}" data-w="${len(x)}"></i></div><div class="tb"><i class="${w === 2 ? 'w' : ''}" data-w="${len(y)}"></i></div></div></div>`;
   };
-  const max = Math.max(1, ...r.ya, ...r.yb), X = (i) => 4 + (i * 312) / 13, Y = (v) => 104 - (v / max) * 92;
-  const path = (ys) => ys.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
-  const lead = r.you - r.them;
-  const verdict = !r.n ? 'No shared boards yet. Play the same puzzles to start a rivalry.'
-    : lead > 0 ? `You lead by ${lead}. Keep it up.` : lead < 0 ? `@${esc(f.username)} leads by ${-lead}. Time for a comeback.` : 'All square. The next board decides it.';
-  box.innerHTML = `<div class="vs"><div>${pet(me.avatar || 0)}<small>You</small></div>
-      <div class="tally"><b class="a" id="ty">0</b><i>:</i><b class="b" id="tf">0</b><small>boards won, ${r.n} shared, last ${H2H_DAYS} days</small></div>
-      <div>${pet(f.avatar || 0)}<small>@${esc(f.username)}</small></div></div>
-    <p class="verdict">${verdict}</p>
+  // ---- play style radar: each axis is scaled to the better of the two players
+  const rel = (x, y, d) => {
+    if (x == null || y == null) return [0.5, 0.5];
+    const m = d > 0 ? Math.max(x, y) : Math.min(x, y);
+    if (!m) return d > 0 ? [0.5, 0.5] : [x ? 0.12 : 1, y ? 0.12 : 1];
+    return [x, y].map((v) => Math.max(0.12, d > 0 ? v / m : m / (v || 1e-9)));
+  };
+  const axes = [['Speed', r.a.ms, r.b.ms, -1], ['Accuracy', r.a.clean, r.b.clean, 1], ['No hints', r.a.nohint, r.b.nohint, 1], ['Streak', me.bestStreak || 0, f.bestStreak || 0, 1], ['Activity', r.a.games, r.b.games, 1], ['Experience', me.totalPoints || 0, f.totalPoints || 0, 1]];
+  const RC = [150, 118], RR = 76, ang = (i) => ((-90 + i * 60) * Math.PI) / 180;
+  const at = (i, v) => [RC[0] + RR * v * Math.cos(ang(i)), RC[1] + RR * v * Math.sin(ang(i))].map((n) => n.toFixed(1)).join(' ');
+  const poly = (k) => axes.map((ax, i) => `${i ? 'L' : 'M'}${at(i, rel(ax[1], ax[2], ax[3])[k])}`).join('') + 'Z';
+  const ring = (v) => axes.map((_, i) => `${i ? 'L' : 'M'}${at(i, v)}`).join('') + 'Z';
+  const radar = `<svg viewBox="0 0 300 236" class="radar" role="img" aria-label="Play style compared on speed, accuracy, hints, streak, activity and experience">
+    ${[1 / 3, 2 / 3, 1].map((v) => `<path class="rg" d="${ring(v)}"/>`).join('')}
+    ${axes.map((_, i) => `<path class="rg" d="M${RC.join(' ')}L${at(i, 1)}"/>`).join('')}
+    <g class="rpoly"><path class="rf a" d="${poly(0)}"/><path class="rf b" d="${poly(1)}" style="animation-delay:.15s"/></g>
+    ${axes.map((ax, i) => { const c = Math.cos(ang(i)), [x, y] = [RC[0] + (RR + 14) * c, RC[1] + (RR + 14) * Math.sin(ang(i)) + 4]; return `<text class="rl" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${Math.abs(c) < 0.2 ? 'middle' : c > 0 ? 'start' : 'end'}">${ax[0]}</text>`; }).join('')}</svg>`;
+  // ---- points per day
+  const all = [...r.a.ys, ...r.b.ys], max = Math.max(1, ...all), lo = Math.min(...all) * 0.8, X = (i) => 6 + (i * 308) / 13, Y = (v) => 108 - ((v - lo) / (max - lo || 1)) * 92; // the scale starts a little under the lowest day so differences show
+  const line = (ys) => ys.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+  const dot = (side, k) => { const i = side.ys.indexOf(side.best); return side.best ? `<circle class="bd ${k}" cx="${X(i).toFixed(1)}" cy="${Y(side.best).toFixed(1)}" r="4.5"/>` : ''; };
+  const dShort = (k) => fmtDate(k, { weekday: 'short', day: 'numeric', month: 'short' });
+  const chart = `<svg viewBox="0 0 320 120" class="achart" role="img" aria-label="Points per day for you and @${N}, last 14 days">
+    <path class="base" d="M0 108H320"/>
+    <path class="ar a" d="${line(r.a.ys)}L${X(13)} 108L${X(0)} 108Z"/><path class="ar b" d="${line(r.b.ys)}L${X(13)} 108L${X(0)} 108Z"/>
+    <path class="ln a" pathLength="1" d="${line(r.a.ys)}"/><path class="ln b" pathLength="1" d="${line(r.b.ys)}" style="animation-delay:.2s"/>
+    ${dot(r.a, 'a')}${dot(r.b, 'b')}<line id="gl" x1="0" x2="0" y1="6" y2="108"/></svg>`;
+  // ---- header
+  const lead = r.you - r.them, tot = r.n || 1;
+  const verdict = !r.n ? ['even', 'No shared boards yet. Play the same puzzles to start a rivalry.']
+    : lead > 0 ? ['a', `You lead by ${lead}`] : lead < 0 ? [`b`, `@${N} leads by ${-lead}`] : ['even', 'All square'];
+  const runTxt = r.run.len >= 2 ? `${r.run.who === 1 ? 'You have' : '@' + N + ' has'} won the last ${r.run.len} boards in a row.` : '';
+  const last = r.rounds.slice(-12);
+  const form = last.length ? `<div class="form" role="img" aria-label="Last ${last.length} shared boards, oldest first">${last.map((x, i) => `<i class="fc ${x.r === 1 ? 'a' : x.r === -1 ? 'b' : 't'}" style="--i:${i}" title="${dShort(x.date)}, ${GAMES.find((g) => g[0] === x.game)[1]}: ${x.r === 1 ? 'you won' : x.r === -1 ? '@' + f.username + ' won' : 'level'}"></i>`).join('')}</div>
+    <div class="legend"><span><em style="background:var(--accent)"></em>You won</span><span><em style="background:var(--sage)"></em>@${N} won</span><span><em class="lv"></em>Level</span></div>${runTxt ? `<p class="sub run">${runTxt}</p>` : ''}` : '<p class="sub nodata">No shared boards in the last 30 days.</p>';
+  const byGame = r.byGame.map((g) => `<div class="gt ${g.you > g.them ? 'la' : g.you < g.them ? 'lb' : ''}"><small>${g.l}</small><b><span class="a">${g.you}</span><i>:</i><span class="b">${g.them}</span></b></div>`).join('');
+  const bestLine = (s2, who) => (s2.best ? `<span>${who} best day <b>${s2.best.toLocaleString()}</b> on ${dShort(s2.bestAt)}</span>` : '');
+  box.innerHTML = `<div class="vsh">
+      <div class="who a"><span class="pf">${pet(me.avatar || 0)}</span><b>You</b><em class="lvc">Lv ${levelOf(me.totalPoints)}</em></div>
+      <div class="score"><span class="vsb">VS</span><div class="big"><b class="a" id="ty">0</b><i>:</i><b class="b" id="tf">0</b></div><small>boards won</small></div>
+      <div class="who b"><span class="pf">${pet(f.avatar || 0)}</span><b>@${N}</b><em class="lvc">Lv ${levelOf(f.totalPoints)}</em></div>
+    </div>
+    <div class="tug" role="img" aria-label="${r.you} wins for you, ${r.tie} level, ${r.them} wins for @${N}">${r.n ? `<i class="a" data-w="${(r.you / tot) * 100}"></i><i class="t" data-w="${(r.tie / tot) * 100}"></i><i class="b" data-w="${(r.them / tot) * 100}"></i>` : '<i class="t" data-w="100"></i>'}</div>
+    <p class="verdict ${verdict[0]}"><span>${verdict[1]}</span></p>
+    <h3 class="ch">Recent form</h3>${form}
+    <h3 class="ch">By game</h3><div class="games">${byGame}</div>
+    <h3 class="ch">Play style</h3>${radar}
+    <div class="legend c"><span><em style="background:var(--accent)"></em>You</span><span><em style="background:var(--sage)"></em>@${N}</span></div>
+    <h3 class="ch">Scoreboard <span class="cw"><b class="a">${wins[1]}</b> : <b class="b">${wins[2]}</b></span></h3>
     <div class="cmp">${stats.map(bar).join('')}</div>
-    <p class="sub">Points per day, last 14 days</p>
-    <svg viewBox="0 0 320 110" class="lchart" role="img" aria-label="Points per day for you and @${esc(f.username)}"><path d="M0 104H320" class="base"/><path class="ln a" pathLength="1" d="${path(r.ya)}"/><path class="ln b" pathLength="1" d="${path(r.yb)}"/></svg>
-    <div class="legend"><span><em style="background:var(--accent)"></em>You</span><span><em style="background:var(--sage)"></em>@${esc(f.username)}</span></div>
-    <p class="sub note">Ranked games only. Solve time compares boards you both played.</p>
+    <h3 class="ch">Points per day</h3>${chart}
+    <p class="readout" id="ro">Touch the chart to compare a day.</p>
+    <div class="best">${bestLine(r.a, 'Your')}${bestLine(r.b, '@' + N + '\'s')}</div>
+    <p class="sub note">Last ${H2H_DAYS} days, ranked games only. Solve time compares boards you both played.</p>
     <button class="link" data-rm>Remove friend</button>`;
-  requestAnimationFrame(() => requestAnimationFrame(() => $$('.cb i', box).forEach((i) => { i.style.width = i.dataset.w + '%'; })));
-  // count up in about a second whatever the size
-  const count = (id, to) => { const e = $(id, box), step = Math.ceil(to / 18); let k = 0; if (!to) return; const t = setInterval(() => { k = Math.min(to, k + step); e.textContent = k; if (k >= to) clearInterval(t); }, 55); };
+  // ---- motion: bars and the tug of war grow in, the score counts up
+  const grow = () => $$('[data-w]', box).forEach((i) => { i.style[i.parentElement.classList.contains('tug') ? 'flexGrow' : 'width'] = i.parentElement.classList.contains('tug') ? i.dataset.w : i.dataset.w + '%'; });
+  if (calm) grow(); else requestAnimationFrame(() => requestAnimationFrame(grow));
+  const count = (id, to) => {
+    const e = $(id, box), step = Math.ceil(to / 18);
+    let k = 0;
+    if (calm || !to) { e.textContent = to; return; }
+    const t = setInterval(() => { k = Math.min(to, k + step); e.textContent = k; if (k >= to) clearInterval(t); }, 55);
+  };
   count('#ty', r.you); count('#tf', r.them);
+  const svg = $('.achart', box), gl = $('#gl', box), ro = $('#ro', box);
+  const probe = (e) => {
+    const bb = svg.getBoundingClientRect(), i = Math.max(0, Math.min(13, Math.round((((e.clientX - bb.left) / bb.width) * 320 - 6) / (308 / 13))));
+    gl.setAttribute('x1', X(i)); gl.setAttribute('x2', X(i)); gl.style.opacity = 1;
+    ro.innerHTML = `${dShort(r.days[i])}: <b class="a">You ${r.a.ys[i].toLocaleString()}</b> <b class="b">@${N} ${r.b.ys[i].toLocaleString()}</b>`;
+  };
+  svg.addEventListener('pointermove', probe); svg.addEventListener('pointerdown', probe);
   $('[data-rm]', box).addEventListener('click', async () => {
     if (!confirm(`Remove @${f.username} from your friends?`)) return;
     try { await S.be.removeFriend(f.uid); s.remove(); changed?.(); } catch { toast('Could not remove. Try again.'); }

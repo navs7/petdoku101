@@ -196,7 +196,7 @@ Sign-in is anonymous, so treat every Firestore document written by another playe
   **wrong pets** (never "slips"), **hints**, **lives/hearts**. Internal names (`mistakes`, `mode === 'level'`) are unchanged.
 - No em dashes or decorative copy in UI text; short plain sentences.
 - Every overlay (game, non-home tab, sheet, hint, how-to) registers a layer with `addLayer` so the back
-  gesture closes it instead of leaving the app. Use `sheet()` for bottom sheets; it registers the layer itself.
+  gesture closes it instead of leaving the app. Use `sheet()` for bottom sheets; it registers the layer itself. It also handles swipe-down-to-close (touch events: a drag from the handle, or from anywhere while the sheet is scrolled to the top; past 120 px or a quick flick closes, otherwise it springs back).
 - Keep `hints.js` and `puzzle.js` free of DOM access so the scripts can import them.
 - The calendar and leaderboards start on 1 November 2026 (`CAL_START`).
 

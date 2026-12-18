@@ -237,7 +237,8 @@ p { margin: 0; text-wrap: pretty; }
 @media (min-width: 520px) { .sheet { border-radius: 28px; } }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 .sheet h2 { font-size: 1.6rem; font-weight: 800; }
-.sheet .grab { width: 40px; height: 5px; border-radius: 9px; background: var(--line); margin: -8px auto 14px; }
+.sheet .grab { position: relative; width: 40px; height: 5px; border-radius: 9px; background: var(--line); margin: -8px auto 14px; }
+.sheet .grab::after { content: ''; position: absolute; inset: -16px -40px; } /* a bigger area to grab */
 .win-cat { width: 110px; margin: 0 auto 6px; animation: bob 1.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-8px) rotate(4deg); } }
 .win { text-align: center; }

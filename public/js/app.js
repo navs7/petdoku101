@@ -161,6 +161,24 @@ function sheet(html, onClose) {
   el.className = 'scrim';
   el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
   el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
+  // Swipe down to close: a drag that starts on the handle, or anywhere while the sheet is scrolled to the top, moves the sheet with the finger.
+  const sh = el.firstElementChild; let y0 = null, dy = 0, t0 = 0, onGrab = false, drag = false;
+  const settle = (to, ms) => { sh.style.transition = `transform ${ms}ms var(--ease)`; sh.style.transform = to; };
+  sh.addEventListener('touchstart', (e) => { y0 = e.touches.length === 1 ? e.touches[0].clientY : null; dy = 0; drag = false; t0 = Date.now(); onGrab = !!e.target.closest('.grab'); }, { passive: true });
+  sh.addEventListener('touchmove', (e) => {
+    if (y0 == null) return;
+    const d = e.touches[0].clientY - y0;
+    if (!drag) { if (d > 6 && (onGrab || sh.scrollTop <= 0)) { drag = true; sh.style.animation = 'none'; sh.style.transition = 'none'; } else return; }
+    e.preventDefault(); dy = Math.max(0, d); sh.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const release = (cancel) => {
+    if (!drag) { y0 = null; return; }
+    const flick = dy / Math.max(1, Date.now() - t0) > 0.6; // px per ms
+    y0 = null; drag = false;
+    if (!cancel && (dy > 120 || (flick && dy > 40))) { settle('translateY(100%)', 200); setTimeout(() => el.remove(), 200); } else settle('translateY(0)', 250);
+  };
+  sh.addEventListener('touchend', () => release(false));
+  sh.addEventListener('touchcancel', () => release(true));
   const layer = addLayer(() => el.remove());
   const drop = el.remove.bind(el); let gone = false;
   el.remove = () => { if (gone) return; gone = true; drop(); removeLayer(layer); onClose?.(); };

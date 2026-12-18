@@ -70,16 +70,26 @@ function localBackend() {
     async friends() { const u = users(); return ls.get('purr:friends:' + me, []).filter((k) => u[k]).map((k) => cleanUser(u[k])); },
     // Requests wait in the receiver's list until they accept or decline; accepting makes the friendship mutual.
     async requests() { return ls.get('purr:reqs:' + me, []).map((r) => ({ uid: id(r.uid), username: name(r.username), avatar: int(r.avatar, 0, 8) })); },
-    async sendRequest(to) {
-      const k = 'purr:reqs:' + to, l = ls.get(k, []);
+    async sendRequest(to) { // `to`: the player being asked (from findUser or searchUsers)
+      const k = 'purr:reqs:' + to.uid, l = ls.get(k, []);
       if (l.some((r) => r.uid === me)) throw new Error('pending');
       ls.set(k, [...l, { uid: me, username: users()[me].username, avatar: users()[me].avatar }]);
+      ls.set('purr:sent:' + me, [...ls.get('purr:sent:' + me, []), { uid: to.uid, username: to.username, avatar: to.avatar, at: Date.now() }]);
     },
+    async sent() { return ls.get('purr:sent:' + me, []).map((r) => ({ uid: id(r.uid), username: name(r.username), avatar: int(r.avatar, 0, 8), at: num(r.at, 0, 1e14) })); },
     async acceptRequest(from) {
       for (const [a, b] of [[me, from], [from, me]]) { const k = 'purr:friends:' + a, l = ls.get(k, []); if (!l.includes(b)) ls.set(k, [...l, b]); }
       ls.set('purr:reqs:' + me, ls.get('purr:reqs:' + me, []).filter((r) => r.uid !== from));
+      ls.set('purr:sent:' + from, ls.get('purr:sent:' + from, []).filter((r) => r.uid !== me));
     },
-    async declineRequest(from) { ls.set('purr:reqs:' + me, ls.get('purr:reqs:' + me, []).filter((r) => r.uid !== from)); },
+    async declineRequest(from) {
+      ls.set('purr:reqs:' + me, ls.get('purr:reqs:' + me, []).filter((r) => r.uid !== from));
+      ls.set('purr:sent:' + from, ls.get('purr:sent:' + from, []).filter((r) => r.uid !== me));
+    },
+    async cancelRequest(to) {
+      ls.set('purr:reqs:' + to, ls.get('purr:reqs:' + to, []).filter((r) => r.uid !== me));
+      ls.set('purr:sent:' + me, ls.get('purr:sent:' + me, []).filter((r) => r.uid !== to));
+    },
     async removeFriend(fid) { for (const [a, b] of [[me, fid], [fid, me]]) { const k = 'purr:friends:' + a; ls.set(k, ls.get(k, []).filter((x) => x !== b)); } },
     async entriesOf(who) {
       const out = [];
@@ -204,19 +214,37 @@ async function firebaseBackend() {
     async requests() {
       return (await F.getDocs(F.collection(db, 'users', uid, 'requests'))).docs.map((d) => ({ uid: d.id, username: name(d.data().username), avatar: int(d.data().avatar, 0, 8) }));
     },
-    async sendRequest(to) {
-      const ref = F.doc(db, 'users', to, 'requests', uid);
+    async sendRequest(to) { // `to`: the player being asked (from findUser or searchUsers)
+      const ref = F.doc(db, 'users', to.uid, 'requests', uid);
       if ((await F.getDoc(ref)).exists()) throw new Error('pending');
-      await F.setDoc(ref, { username: profile.username, avatar: profile.avatar || 0, at: Date.now() });
+      const at = Date.now(), b = F.writeBatch(db);
+      b.set(ref, { username: profile.username, avatar: profile.avatar || 0, at });
+      b.set(F.doc(db, 'users', uid, 'sent', to.uid), { username: to.username, avatar: to.avatar, at }); // the sender's own list of who they asked
+      await b.commit();
+    },
+    async sent() {
+      return (await F.getDocs(F.collection(db, 'users', uid, 'sent'))).docs.map((d) => ({ uid: d.id, username: name(d.data().username), avatar: int(d.data().avatar, 0, 8), at: num(d.data().at, 0, 1e14) }));
     },
     async acceptRequest(from) {
       const b = F.writeBatch(db), at = Date.now();
       b.set(F.doc(db, 'users', uid, 'friends', from), { at });
       b.set(F.doc(db, 'users', from, 'friends', uid), { at });
       b.delete(F.doc(db, 'users', uid, 'requests', from));
+      b.delete(F.doc(db, 'users', from, 'sent', uid));
       await b.commit();
     },
-    async declineRequest(from) { await F.deleteDoc(F.doc(db, 'users', uid, 'requests', from)); },
+    async declineRequest(from) {
+      const b = F.writeBatch(db);
+      b.delete(F.doc(db, 'users', uid, 'requests', from));
+      b.delete(F.doc(db, 'users', from, 'sent', uid));
+      await b.commit();
+    },
+    async cancelRequest(to) {
+      const b = F.writeBatch(db);
+      b.delete(F.doc(db, 'users', to, 'requests', uid));
+      b.delete(F.doc(db, 'users', uid, 'sent', to));
+      await b.commit();
+    },
     async removeFriend(fid) {
       const b = F.writeBatch(db);
       b.delete(F.doc(db, 'users', uid, 'friends', fid));

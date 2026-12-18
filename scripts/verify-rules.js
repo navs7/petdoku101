@@ -112,7 +112,15 @@ await expect(A, 'late result keeping date and streak', 'u3', result('u3', 'carol
 
 // ---- friends: request, accept, remove ----
 const req = (from, name, o = {}) => ({ username: name, avatar: 2, at: Date.now(), ...o });
-await expect(A, 'send a friend request', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
+// alice (u1, avatar 5) asks bob (u2, avatar 2): the request plus her own copy, in one batch
+const ask = () => [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 })), create('users/u1/sent/u2', { username: 'bob', avatar: 2, at: Date.now() })];
+const unsent = (to) => `${ROOT}/users/u1/sent/${to}`;
+await expect(A, 'send a friend request (with the sender\'s copy)', 'u1', ask());
+await expect(D, 'sent copy without a request', 'u1', [create('users/u1/sent/u3', { username: 'carol', avatar: 2, at: 1 })]);
+await expect(D, 'sent copy with the wrong name', 'u1', [create('users/u1/sent/u3', { username: 'bob', avatar: 2, at: 1 }), create('users/u3/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
+await expect(D, 'sent copy in another player\'s list', 'u3', [create('users/u1/sent/u3', { username: 'carol', avatar: 2, at: 1 })]);
+await expect(D, 'edit the sent copy', 'u1', [update('users/u1/sent/u2', { at: 2 })]);
+await expect(D, 'stranger deletes the sent copy', 'u3', [{ delete: unsent('u2') }]);
 await expect(D, 'same request again', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
 await expect(D, 'request to yourself', 'u1', [create('users/u1/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
 await expect(D, 'request in another player\'s name', 'u3', [create('users/u2/requests/u1x', req('u1x', 'alice'))]);
@@ -127,15 +135,15 @@ await expect(D, 'sender adds themselves to the receiver\'s list', 'u1', [create(
 await expect(D, 'friend entry with an extra field', 'u2', [create('users/u2/friends/u1', { at: 1, note: 'x' })]);
 await expect(D, 'friend entry with a text date', 'u2', [create('users/u2/friends/u1', { at: 'now' })]);
 await expect(D, 'someone else deletes the request', 'u3', [{ delete: `${ROOT}/users/u2/requests/u1` }]);
-await expect(A, 'accept: both sides and delete the request', 'u2', [create('users/u2/friends/u1', { at: Date.now() }), create('users/u1/friends/u2', { at: Date.now() }), { delete: `${ROOT}/users/u2/requests/u1` }]);
+await expect(A, 'accept: both sides and delete the request', 'u2', [create('users/u2/friends/u1', { at: Date.now() }), create('users/u1/friends/u2', { at: Date.now() }), { delete: `${ROOT}/users/u2/requests/u1` }, { delete: unsent('u2') }]);
 await expect(D, 'request when already friends', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
 await expect(D, 'edit a friend entry', 'u1', [update('users/u1/friends/u2', { at: 2 })]);
 await expect(D, 'remove from a stranger\'s list', 'u3', [{ delete: `${ROOT}/users/u1/friends/u2` }]);
 await expect(A, 'remove a friend (both sides)', 'u1', [{ delete: `${ROOT}/users/u1/friends/u2` }, { delete: `${ROOT}/users/u2/friends/u1` }]);
-await expect(A, 'send a request again after removal', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
-await expect(A, 'decline: receiver deletes the request', 'u2', [{ delete: `${ROOT}/users/u2/requests/u1` }]);
-await expect(A, 'send a request to cancel', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
-await expect(A, 'sender cancels', 'u1', [{ delete: `${ROOT}/users/u2/requests/u1` }]);
+await expect(A, 'send a request again after removal', 'u1', ask());
+await expect(A, 'decline: receiver deletes the request and the sender\'s copy', 'u2', [{ delete: `${ROOT}/users/u2/requests/u1` }, { delete: unsent('u2') }]);
+await expect(A, 'send a request to cancel', 'u1', ask());
+await expect(A, 'sender cancels (both documents)', 'u1', [{ delete: `${ROOT}/users/u2/requests/u1` }, { delete: unsent('u2') }]);
 
 // ---- nothing can be changed or removed afterwards ----
 await expect(D, 'edit a result', 'u1', [update(`days/${TODAY}_level_easy/entries/u1`, { score: 500 })]);

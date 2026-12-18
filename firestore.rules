@@ -77,6 +77,19 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if signedIn() && (request.auth.uid == to || request.auth.uid == from);
     }
+    // The sender's own copy of a pending request, so they can see who they asked: users/{uid}/sent/{to}.
+    // It is created in the same batch as the request itself and removed with it (by either player).
+    match /users/{uid}/sent/{to} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && to != uid
+        && request.resource.data.keys().hasOnly(['username', 'avatar', 'at'])
+        && request.resource.data.username == get(userPath(to)).data.username
+        && request.resource.data.avatar == get(userPath(to)).data.avatar
+        && request.resource.data.at is number
+        && existsAfter(/databases/$(database)/documents/users/$(to)/requests/$(uid));
+      allow update: if false;
+      allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == to);
+    }
     // users/{uid}/friends/{fid}: the owner reads it. Both sides are written in one batch by the player who
     // accepts: their own entry (needs the pending request) and the sender's entry (needs that same request).
     // Either side can end the friendship, which removes both entries.

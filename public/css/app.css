@@ -481,3 +481,4 @@ button.row{width:100%;text-align:left}
 .sug .cat { width: 34px; } .sug small { color: var(--ink2); font-weight: 700; }
 .sug .none { padding: 12px 14px; color: var(--ink2); font-size: .9rem; margin: 0; }
 .sug[hidden] { display: none; }
+#sentr:empty { display: none; }

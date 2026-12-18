@@ -526,18 +526,20 @@ function friends() {
       <p class="sub">Send a request by username. When they accept, you can compare.</p>
       <form class="addf field" id="addf"><div class="inp"><span class="at">@</span><input id="fname" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="their username" aria-label="Friend's username"></div><button class="btn" type="submit">Send</button><div class="sug" id="sug" role="listbox" aria-label="Matching usernames" hidden></div></form>
       <div class="rows" id="reqs"></div>
+      <div class="rows" id="sentr"></div>
       <div class="rows" id="frows"></div>`,
     bind(el) {
-      const list = $('#frows', el), box = $('#reqs', el);
-      let token = 0, shown = [], incoming = [];
+      const list = $('#frows', el), box = $('#reqs', el), sbox = $('#sentr', el);
+      let token = 0, shown = [], incoming = [], outgoing = [];
       const load = async () => {
         const t = ++token, wait = setTimeout(() => { if (t === token && !shown.length) list.innerHTML = runner('Loading friends…'); }, 150);
         let fl;
-        try { [fl, incoming] = await Promise.all([S.be.friends(), S.be.requests().catch(() => incoming)]); } catch (e) { console.error(e); clearTimeout(wait); if (t === token) list.innerHTML = '<div class="empty">Could not load your friends.</div>'; return; }
+        try { [fl, incoming, outgoing] = await Promise.all([S.be.friends(), S.be.requests().catch(() => incoming), S.be.sent().catch(() => outgoing)]); } catch (e) { console.error(e); clearTimeout(wait); if (t === token) list.innerHTML = '<div class="empty">Could not load your friends.</div>'; return; }
         clearTimeout(wait);
         if (t !== token) return;
         reqAt = Date.now(); setBadge(incoming.length);
         box.innerHTML = incoming.length ? `<p class="reqh">Friend requests</p>${incoming.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>wants to be friends</small></span><span class="acts"><button class="btn" data-acc="${i}">Accept</button><button class="btn ghost" data-dec="${i}" aria-label="Decline @${esc(r.username)}">Decline</button></span></div>`).join('')}` : '';
+        sbox.innerHTML = outgoing.length ? `<p class="reqh">Requests you sent</p>${outgoing.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>Waiting for a reply · sent ${fmtDate(dateKey(new Date(r.at)), { day: 'numeric', month: 'short' })}</small></span><span class="acts"><button class="btn ghost" data-cx="${i}" aria-label="Cancel request to @${esc(r.username)}">Cancel</button></span></div>`).join('')}` : '';
         // you and your friends, ranked by total points
         shown = [S.me, ...fl].sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0));
         list.innerHTML = fl.length ? shown.map((u, i) => {
@@ -558,7 +560,7 @@ function friends() {
           try { found = (await S.be.searchUsers(q)).filter((u) => u.uid !== S.me.uid); } catch { return; }
           if (t !== st) return;
           const friend = new Set(shown.map((x) => x.uid));
-          sug.innerHTML = found.length ? found.map((u) => `<button type="button" role="option" data-pick="${esc(u.username)}" ${friend.has(u.uid) ? 'disabled' : ''}>${pet(u.avatar)}<span>@${esc(u.username)}<em class="lvc">Lv ${levelOf(u.totalPoints)}</em></span><small>${friend.has(u.uid) ? 'Friend' : incoming.some((r) => r.uid === u.uid) ? 'Accept' : 'Send request'}</small></button>`).join('') : '<p class="none">No player with that name</p>';
+          sug.innerHTML = found.length ? found.map((u) => `<button type="button" role="option" data-pick="${esc(u.username)}" ${friend.has(u.uid) || outgoing.some((r) => r.uid === u.uid) ? 'disabled' : ''}>${pet(u.avatar)}<span>@${esc(u.username)}<em class="lvc">Lv ${levelOf(u.totalPoints)}</em></span><small>${friend.has(u.uid) ? 'Friend' : incoming.some((r) => r.uid === u.uid) ? 'Accept' : outgoing.some((r) => r.uid === u.uid) ? 'Sent' : 'Send request'}</small></button>`).join('') : '<p class="none">No player with that name</p>';
           sug.hidden = false;
         }, 250);
       });
@@ -579,8 +581,8 @@ function friends() {
           inp.value = '';
           const back = incoming.find((r) => r.uid === u.uid); // they already asked you: that is a yes
           if (back) return await accept(back);
-          await S.be.sendRequest(u.uid);
-          toast(`Request sent to @${u.username}. They see it when they open Petdoku.`, 4000);
+          await S.be.sendRequest(u);
+          toast(`Request sent to @${u.username}. They see it when they open Petdoku.`, 4000); load();
         } catch (err) {
           if (err.message === 'pending') return toast('You already sent that request');
           console.error(err); toast('Could not send the request. Try again.');
@@ -591,6 +593,11 @@ function friends() {
         if (!a && !d) return;
         const r = incoming[+(a || d).dataset[a ? 'acc' : 'dec']];
         try { if (a) await accept(r); else { await S.be.declineRequest(r.uid); load(); } } catch (err) { console.error(err); toast('Could not do that. Try again.'); }
+      });
+      sbox.addEventListener('click', async (e) => {
+        const c = e.target.closest('[data-cx]');
+        if (!c) return;
+        try { await S.be.cancelRequest(outgoing[+c.dataset.cx].uid); toast('Request cancelled'); hide(); load(); } catch (err) { console.error(err); toast('Could not cancel. Try again.'); }
       });
       list.addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) compare(shown[+b.dataset.f], load); });
       load();

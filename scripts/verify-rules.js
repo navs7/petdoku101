@@ -145,6 +145,14 @@ await expect(A, 'decline: receiver deletes the request and the sender\'s copy', 
 await expect(A, 'send a request to cancel', 'u1', ask());
 await expect(A, 'sender cancels (both documents)', 'u1', [{ delete: `${ROOT}/users/u2/requests/u1` }, { delete: unsent('u2') }]);
 
+// ---- a request sent before sender copies existed: the receiver fills the copy in ----
+await expect(A, 'old request, no sender copy', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
+await expect(D, 'receiver fills in the copy with the wrong name', 'u2', [create('users/u1/sent/u2', { username: 'alice', avatar: 5, at: 1 })]);
+await expect(D, 'stranger fills in the copy', 'u3', [create('users/u1/sent/u2', { username: 'bob', avatar: 2, at: 1 })]);
+await expect(D, 'receiver copy without a request', 'u2', [create('users/u1/sent/u3', { username: 'bob', avatar: 2, at: 1 })]);
+await expect(A, 'receiver fills in the copy', 'u2', [create('users/u1/sent/u2', { username: 'bob', avatar: 2, at: Date.now() })]);
+await expect(A, 'receiver declines (request and copy)', 'u2', [{ delete: `${ROOT}/users/u2/requests/u1` }, { delete: unsent('u2') }]);
+
 // ---- nothing can be changed or removed afterwards ----
 await expect(D, 'edit a result', 'u1', [update(`days/${TODAY}_level_easy/entries/u1`, { score: 500 })]);
 await expect(D, 'delete a result', 'u1', [{ delete: `${ROOT}/days/${TODAY}_level_easy/entries/u1` }]);

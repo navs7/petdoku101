@@ -81,12 +81,15 @@ service cloud.firestore {
     // It is created in the same batch as the request itself and removed with it (by either player).
     match /users/{uid}/sent/{to} {
       allow read: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && request.auth.uid == uid && to != uid
+      allow create: if signedIn() && to != uid
         && request.resource.data.keys().hasOnly(['username', 'avatar', 'at'])
         && request.resource.data.username == get(userPath(to)).data.username
         && request.resource.data.avatar == get(userPath(to)).data.avatar
         && request.resource.data.at is number
-        && existsAfter(/databases/$(database)/documents/users/$(to)/requests/$(uid));
+        // the sender, in the batch that sends the request; or the receiver, filling in the copy for a request
+        // that was sent before copies existed (the data is always the receiver's own name and pet)
+        && ((request.auth.uid == uid && existsAfter(/databases/$(database)/documents/users/$(to)/requests/$(uid)))
+          || (request.auth.uid == to && exists(/databases/$(database)/documents/users/$(to)/requests/$(uid))));
       allow update: if false;
       allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == to);
     }

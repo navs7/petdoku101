@@ -139,6 +139,16 @@ async function firebaseBackend() {
     }
     return out;
   };
+  // Requests sent before senders kept a copy have none, so the sender's "Requests you sent" list misses them.
+  // The receiver can write that copy (the rules allow it while the request exists). One try per request per device.
+  const BEFORE_COPIES = Date.parse('2026-12-19T00:00:00Z');
+  const backfillSent = (list) => {
+    const k = 'purr:sentfix:' + uid, done = ls.get(k, []);
+    const todo = list.filter((r) => r.at < BEFORE_COPIES && !done.includes(r.uid));
+    if (!todo.length) return;
+    ls.set(k, [...done, ...todo.map((r) => r.uid)].slice(-200));
+    for (const r of todo) F.setDoc(F.doc(db, 'users', r.uid, 'sent', uid), { username: profile.username, avatar: profile.avatar || 0, at: r.at }).catch(() => {});
+  };
   const NO_POPUP = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'];
   // Google refuses sign-in inside the in-app browsers of social apps; no popup or redirect gets around that.
   const guardInApp = () => { if (/FBAN|FBAV|Instagram|Snapchat|TikTok|MicroMessenger|Line\/|; wv\)/i.test(navigator.userAgent)) throw Object.assign(new Error('inapp'), { inapp: true }); };
@@ -212,14 +222,18 @@ async function firebaseBackend() {
     async friends() { return profiles((await F.getDocs(F.collection(db, 'users', uid, 'friends'))).docs.map((d) => d.id)); },
     // Requests wait in users/{to}/requests/{from} until the receiver accepts (both friend entries are written in one batch) or declines.
     async requests() {
-      return (await F.getDocs(F.collection(db, 'users', uid, 'requests'))).docs.map((d) => ({ uid: d.id, username: name(d.data().username), avatar: int(d.data().avatar, 0, 8) }));
+      const list = (await F.getDocs(F.collection(db, 'users', uid, 'requests'))).docs.map((d) => ({ uid: d.id, username: name(d.data().username), avatar: int(d.data().avatar, 0, 8), at: num(d.data().at, 0, 1e14) }));
+      backfillSent(list);
+      return list;
     },
     async sendRequest(to) { // `to`: the player being asked (from findUser or searchUsers)
       const ref = F.doc(db, 'users', to.uid, 'requests', uid);
       if ((await F.getDoc(ref)).exists()) throw new Error('pending');
+      const t = (await F.getDoc(F.doc(db, 'users', to.uid))).data(); // current name and pet: a leaderboard row can carry an older avatar, which the rules would refuse
+      if (!t) throw new Error('missing');
       const at = Date.now(), b = F.writeBatch(db);
       b.set(ref, { username: profile.username, avatar: profile.avatar || 0, at });
-      b.set(F.doc(db, 'users', uid, 'sent', to.uid), { username: to.username, avatar: to.avatar, at }); // the sender's own list of who they asked
+      b.set(F.doc(db, 'users', uid, 'sent', to.uid), { username: t.username, avatar: t.avatar, at }); // the sender's own list of who they asked
       await b.commit();
     },
     async sent() {

@@ -482,3 +482,11 @@ button.row{width:100%;text-align:left}
 .sug .none { padding: 12px 14px; color: var(--ink2); font-size: .9rem; margin: 0; }
 .sug[hidden] { display: none; }
 #sentr:empty { display: none; }
+.calc .cfr { display: flex; justify-content: flex-end; padding: 0 0 4px; }
+.fpill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 99px; background: var(--sage-soft); color: var(--ink); font: 800 .72rem var(--display); box-shadow: 0 0 0 1px var(--line); }
+.fpill.wait { background: var(--paper); color: var(--ink2); }
+.fpill svg, .addfr svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fpill.ask { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.addfr { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent-d); box-shadow: 0 0 0 1.5px var(--accent); }
+.addfr svg { width: 16px; height: 16px; }
+.addfr:disabled, .fpill.ask:disabled { opacity: .5; }

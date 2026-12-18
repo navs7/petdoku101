@@ -13,6 +13,7 @@ const I = {
   cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
   trophy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 21h8"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  adduser: '<circle cx="10" cy="8" r="4"/><path d="M2 21c1-4 4-6 8-6M18 8v6M15 11h6"/>',
   friends: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.8 0 4.5 1.3 5 4"/>',
   grid: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', fwd: '<path d="M9 5l7 7-7 7"/>',
@@ -386,6 +387,26 @@ function cal() {
 // ---------------- ranks ----------------
 // Loading state for a leaderboard: pets hopping across a lane above an indeterminate progress bar.
 const runner = (label = 'Fetching scores…') => `<div class="runner" role="status"><div class="lane" aria-hidden="true">${[0, 3, 2, 5].map((p, k) => `<span style="--k:${k}">${pet(p)}</span>`).join('')}</div><div class="bar" aria-hidden="true"><i></i></div><p>${label}</p></div>`;
+// Who is already a friend, or has a pending request either way, for the badge inside an opened leaderboard row. Read once a minute at most.
+let frs = null;
+async function loadFr() {
+  if (frs && Date.now() - frs.at < 60000) return frs;
+  const ids = (p) => p.then((l) => new Set(l.map((u) => u.uid)), () => new Set());
+  const [f, o, i] = await Promise.all([ids(S.be.friends()), ids(S.be.sent()), ids(S.be.requests())]);
+  return (frs = { f, o, i, at: Date.now() });
+}
+// Friend pill or a small add-friend button at the top of an opened score breakdown.
+async function fillFr(calc, u, mine) {
+  if (u.uid === mine || !calc) return;
+  const st = await loadFr();
+  if (!calc.isConnected) return;
+  $('.cfr', calc)?.remove();
+  const body = st.f.has(u.uid) ? '<span class="fpill">Friend</span>'
+    : st.o.has(u.uid) ? '<span class="fpill wait">Requested</span>'
+    : st.i.has(u.uid) ? `<button type="button" class="fpill ask" data-fr="acc">${ico(I.adduser)}Accept request</button>`
+    : `<button type="button" class="addfr" data-fr="add" aria-label="Send a friend request to @${esc(u.username)}" title="Send friend request">${ico(I.adduser)}</button>`;
+  calc.insertAdjacentHTML('afterbegin', `<div class="cfr">${body}</div>`);
+}
 const rankSeen = new Map(); // lists already fetched this visit, shown at once while a fresh copy loads
 function ranks() {
   const R = S.rank;
@@ -426,6 +447,7 @@ function ranks() {
             const tag = tab === 'season' ? 'div' : 'button'; // a single game can be opened to show how it was scored
             return `<${tag} class="row ${u.uid === mine ? 'me' : ''}" ${tag === 'button' ? `type="button" data-row="${i}" aria-expanded="false"` : ''} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></${tag}>`;
           }).join('');
+          load.user = (i) => list[i];
           load.calc = (i) => calcHtml(tab, tab === 'level' ? lvlCfg(date, diff, list[i]) : null, list[i]);
         };
         // Level tags arrive after the rows; add them in place so an open breakdown stays open.
@@ -457,12 +479,27 @@ function ranks() {
         if (token === load.t) tagLevels(list, pts);
       };
       el.addEventListener('click', (e) => {
+        const fr = e.target.closest('[data-fr]');
+        if (fr) { // send or accept a friend request for the player whose breakdown is open
+          const calc = fr.closest('.calc'), u = load.user(+calc.previousElementSibling.dataset.row);
+          fr.disabled = true;
+          (fr.dataset.fr === 'acc' ? S.be.acceptRequest(u.uid) : S.be.sendRequest(u)).then(() => {
+            if (frs) { if (fr.dataset.fr === 'acc') { frs.i.delete(u.uid); frs.f.add(u.uid); } else frs.o.add(u.uid); }
+            toast(fr.dataset.fr === 'acc' ? `You and @${u.username} are now friends` : `Request sent to @${u.username}`);
+            if (fr.dataset.fr === 'acc') refreshReqs(true);
+            fillFr(calc, u, S.me.uid);
+          }, (err) => {
+            if (err.message === 'pending') { frs?.o.add(u.uid); return fillFr(calc, u, S.me.uid); }
+            console.error(err); fr.disabled = false; toast('Could not do that. Try again.');
+          });
+          return;
+        }
         const row = e.target.closest('[data-row]');
         if (row) {
           const opening = row.getAttribute('aria-expanded') !== 'true';
           $$('.calc', el).forEach((c) => c.remove());
           $$('[data-row]', el).forEach((b) => b.setAttribute('aria-expanded', 'false'));
-          if (opening) { row.setAttribute('aria-expanded', 'true'); row.insertAdjacentHTML('afterend', load.calc(+row.dataset.row)); }
+          if (opening) { row.setAttribute('aria-expanded', 'true'); row.insertAdjacentHTML('afterend', load.calc(+row.dataset.row)); fillFr(row.nextElementSibling, load.user(+row.dataset.row), S.me.uid); }
           return;
         }
         const d = e.target.closest('[data-dd]');
@@ -537,7 +574,7 @@ function friends() {
         try { [fl, incoming, outgoing] = await Promise.all([S.be.friends(), S.be.requests().catch(() => incoming), S.be.sent().catch(() => outgoing)]); } catch (e) { console.error(e); clearTimeout(wait); if (t === token) list.innerHTML = '<div class="empty">Could not load your friends.</div>'; return; }
         clearTimeout(wait);
         if (t !== token) return;
-        reqAt = Date.now(); setBadge(incoming.length);
+        frs = null; reqAt = Date.now(); setBadge(incoming.length);
         box.innerHTML = incoming.length ? `<p class="reqh">Friend requests</p>${incoming.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>wants to be friends</small></span><span class="acts"><button class="btn" data-acc="${i}">Accept</button><button class="btn ghost" data-dec="${i}" aria-label="Decline @${esc(r.username)}">Decline</button></span></div>`).join('')}` : '';
         sbox.innerHTML = outgoing.length ? `<p class="reqh">Requests you sent</p>${outgoing.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>Waiting for a reply · sent ${fmtDate(dateKey(new Date(r.at)), { day: 'numeric', month: 'short' })}</small></span><span class="acts"><button class="btn ghost" data-cx="${i}" aria-label="Cancel request to @${esc(r.username)}">Cancel</button></span></div>`).join('')}` : '';
         // you and your friends, ranked by total points

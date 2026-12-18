@@ -108,6 +108,7 @@ results are rejected by the old rules.
   swipeable day strip (up to 60 days) or the date button, which opens a month calendar (`pickDate`).
   Lists come from `boardFor(date, mode, diff)`. Score Attack rows show solve time, hearts left and hints (only when above zero);
   Time Attack rows show hearts left and hints.
+- **Friend control in an opened row** (`loadFr`, `fillFr`): the breakdown under a tapped leaderboard row (not your own) starts with a small add-friend icon, or a "Friend" / "Requested" pill, or "Accept request" when that player already asked you. The state comes from `friends()`, `sent()` and `requests()` (read together, cached 60 s, cleared when the Friends tab loads).
 - **Score breakdown** (`scoreParts` in `puzzle.js`, `calcHtml` in `app.js`): shown on the result sheet and under a tapped leaderboard row (not All-time). Speed bonus is derived from the stored score so lines always add up; `scripts/verify-score.js` checks that.
 - **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar. `load()` shows it
   only for a list not yet seen and only if the fetch takes longer than 150 ms, and a token guards against stale

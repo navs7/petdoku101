@@ -275,6 +275,8 @@ function go(tab) {
   $('.nav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   window.scrollTo(0, 0);
   view.bind?.($('.screen'));
+  if (S.reqs) setBadge(S.reqs); // keep the number across redraws
+  refreshReqs();
   if (tab === 'home' && !ls.get('purr:seenHowTo')) howTo();
 }
 
@@ -510,41 +512,65 @@ function pickDate(sel, onPick) {
 
 // ---------------- friends ----------------
 const MAX_FRIENDS = 50, H2H_DAYS = 30;
+// Friend requests waiting for this player: shown as a number on the Friends tab. One small read, at most once a minute.
+let reqAt = 0;
+const setBadge = (n) => { S.reqs = n; $$('.nav [data-tab="friends"]').forEach((b) => { $('.dot', b)?.remove(); if (n) b.insertAdjacentHTML('beforeend', `<b class="dot" aria-label="${n} friend ${n === 1 ? 'request' : 'requests'}">${n}</b>`); }); };
+async function refreshReqs(force) {
+  if (!S.me || (!force && Date.now() - reqAt < 60000)) return;
+  reqAt = Date.now();
+  try { setBadge((await S.be.requests()).length); } catch { /* offline: keep the old count */ }
+}
 function friends() {
   return {
     html: `<h1 class="title">Friends</h1>
-      <p class="sub">Add a friend by username to see how you stack up.</p>
-      <form class="addf field" id="addf"><div class="inp"><span class="at">@</span><input id="fname" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="their username" aria-label="Friend's username"></div><button class="btn" type="submit">Add</button></form>
+      <p class="sub">Send a request by username. When they accept, you can compare.</p>
+      <form class="addf field" id="addf"><div class="inp"><span class="at">@</span><input id="fname" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="their username" aria-label="Friend's username"></div><button class="btn" type="submit">Send</button></form>
+      <div class="rows" id="reqs"></div>
       <div class="rows" id="frows"></div>`,
     bind(el) {
-      const list = $('#frows', el);
-      let token = 0, shown = [];
+      const list = $('#frows', el), box = $('#reqs', el);
+      let token = 0, shown = [], incoming = [];
       const load = async () => {
         const t = ++token, wait = setTimeout(() => { if (t === token && !shown.length) list.innerHTML = runner('Loading friends…'); }, 150);
         let fl;
-        try { fl = await S.be.friends(); } catch (e) { console.error(e); clearTimeout(wait); if (t === token) list.innerHTML = '<div class="empty">Could not load your friends.</div>'; return; }
+        try { [fl, incoming] = await Promise.all([S.be.friends(), S.be.requests().catch(() => incoming)]); } catch (e) { console.error(e); clearTimeout(wait); if (t === token) list.innerHTML = '<div class="empty">Could not load your friends.</div>'; return; }
         clearTimeout(wait);
         if (t !== token) return;
+        reqAt = Date.now(); setBadge(incoming.length);
+        box.innerHTML = incoming.length ? `<p class="reqh">Friend requests</p>${incoming.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>wants to be friends</small></span><span class="acts"><button class="btn" data-acc="${i}">Accept</button><button class="btn ghost" data-dec="${i}" aria-label="Decline @${esc(r.username)}">Decline</button></span></div>`).join('')}` : '';
         // you and your friends, ranked by total points
         shown = [S.me, ...fl].sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0));
         list.innerHTML = fl.length ? shown.map((u, i) => {
           const mine = u.uid === S.me.uid, tag = mine ? 'div' : 'button';
           return `<${tag} class="row ${mine ? 'me' : ''}" ${mine ? '' : `type="button" data-f="${i}"`} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}<em class="lvc">Lv ${levelOf(u.totalPoints)}</em><small>${u.streak || 0} day streak · ${(u.solved || 0).toLocaleString()} solved</small></span><span class="val">${(u.totalPoints || 0).toLocaleString()}</span></${tag}>`;
-        }).join('') : `<div class="empty">${pet(1)}<p>No friends yet.<br>Add one above and start a rivalry.</p></div>`;
+        }).join('') : `<div class="empty">${pet(1)}<p>No friends yet.<br>Send a request above and start a rivalry.</p></div>`;
       };
+      const accept = async (r) => { await S.be.acceptRequest(r.uid); toast(`You and @${r.username} are now friends`); load(); };
       $('#addf', el).addEventListener('submit', async (e) => {
         e.preventDefault();
         const inp = $('#fname', el), name = inp.value.trim().toLowerCase().replace(/^@/, '');
         if (!USERNAME_RE.test(name)) return toast('Enter a username: 3 to 16 letters, numbers or _');
         if (name === S.me.username) return toast('That is you');
-        if (shown.length > MAX_FRIENDS) return toast(`You can add up to ${MAX_FRIENDS} friends`);
+        if (shown.length > MAX_FRIENDS) return toast(`You can have up to ${MAX_FRIENDS} friends`);
         try {
           const u = await S.be.findUser(name);
           if (!u) return toast('No player with that username');
           if (shown.some((x) => x.uid === u.uid)) return toast(`@${u.username} is already a friend`);
-          await S.be.addFriend(u.uid);
-          inp.value = ''; toast(`@${u.username} added`); load();
-        } catch (err) { console.error(err); toast('Could not add that friend. Try again.'); }
+          inp.value = '';
+          const back = incoming.find((r) => r.uid === u.uid); // they already asked you: that is a yes
+          if (back) return await accept(back);
+          await S.be.sendRequest(u.uid);
+          toast(`Request sent to @${u.username}. They see it when they open Petdoku.`, 4000);
+        } catch (err) {
+          if (err.message === 'pending') return toast('You already sent that request');
+          console.error(err); toast('Could not send the request. Try again.');
+        }
+      });
+      box.addEventListener('click', async (e) => {
+        const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
+        if (!a && !d) return;
+        const r = incoming[+(a || d).dataset[a ? 'acc' : 'dec']];
+        try { if (a) await accept(r); else { await S.be.declineRequest(r.uid); load(); } } catch (err) { console.error(err); toast('Could not do that. Try again.'); }
       });
       list.addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) compare(shown[+b.dataset.f], load); });
       load();

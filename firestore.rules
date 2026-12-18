@@ -62,16 +62,33 @@ service cloud.firestore {
         && (d.bestStreak == old.get('bestStreak', 0) || d.bestStreak == d.streak);
     }
 
-    // Friends: a private list per player (one-way follow, nobody is told). Only the owner can read or change it,
-    // and an entry must point at a real profile other than their own.
+    // Friends are mutual and need the other player's OK.
+    // A request is users/{to}/requests/{from}: sent by `from`, create-only, so one pending request per pair.
+    // `to` reads it and either accepts (the batch below) or deletes it; `from` can also read and cancel it.
+    match /users/{to}/requests/{from} {
+      allow read: if signedIn() && (request.auth.uid == to || request.auth.uid == from);
+      allow create: if signedIn() && request.auth.uid == from && from != to
+        && request.resource.data.keys().hasOnly(['username', 'avatar', 'at'])
+        && request.resource.data.username == get(userPath(from)).data.username
+        && request.resource.data.avatar == get(userPath(from)).data.avatar
+        && request.resource.data.at is number
+        && exists(userPath(to))
+        && !exists(/databases/$(database)/documents/users/$(to)/friends/$(from));
+      allow update: if false;
+      allow delete: if signedIn() && (request.auth.uid == to || request.auth.uid == from);
+    }
+    // users/{uid}/friends/{fid}: the owner reads it. Both sides are written in one batch by the player who
+    // accepts: their own entry (needs the pending request) and the sender's entry (needs that same request).
+    // Either side can end the friendship, which removes both entries.
     match /users/{uid}/friends/{fid} {
       allow read: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && request.auth.uid == uid && fid != uid
+      allow create: if signedIn() && fid != uid
         && request.resource.data.keys().hasOnly(['at'])
         && request.resource.data.at is number
-        && exists(userPath(fid));
+        && ((request.auth.uid == uid && exists(/databases/$(database)/documents/users/$(uid)/requests/$(fid)))
+          || (request.auth.uid == fid && exists(/databases/$(database)/documents/users/$(fid)/requests/$(uid))));
       allow update: if false;
-      allow delete: if signedIn() && request.auth.uid == uid;
+      allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == fid);
     }
 
     // Daily results: days/{YYYY-MM-DD_<game>}/entries/{uid}, where <game> is level_easy, level_moderate,

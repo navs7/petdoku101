@@ -464,3 +464,11 @@ button.row{width:100%;text-align:left}
 .lchart .ln { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.4s var(--ease) forwards; }
 .lchart .ln.a { stroke: var(--accent); } .lchart .ln.b { stroke: var(--sage); animation-delay: .25s; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
+.nav button { position: relative; }
+.nav .dot { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--berry); color: #fff; font: 800 .68rem/18px var(--display); text-align: center; }
+.reqh { font-weight: 800; font-size: .9rem; margin: 4px 0 0; }
+.row.req { grid-template-columns: 0 46px 1fr auto; }
+.row.req .acts { display: flex; gap: 6px; }
+.row.req .btn { min-height: 38px; padding: 0 12px; font-size: .85rem; border-radius: 12px; box-shadow: 0 2px 0 var(--accent-d); }
+.row.req .btn.ghost { box-shadow: 0 0 0 1.5px var(--line); }
+#reqs:empty { display: none; }

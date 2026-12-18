@@ -110,16 +110,32 @@ await expect(D, 'late result also lengthening the streak', 'u3', result('u3', 'c
 await expect(D, 'late result claiming a later date', 'u3', result('u3', 'carol', 'level_moderate', late, { date: day(-1), stats: { lastDate: day(1) } }));
 await expect(A, 'late result keeping date and streak', 'u3', result('u3', 'carol', 'level_moderate', late, { date: day(-1), stats: { lastDate: TODAY } }));
 
-// ---- friends ----
-await expect(A, 'add a friend', 'u1', [create('users/u1/friends/u2', { at: Date.now() })]);
-await expect(D, 'add yourself', 'u1', [create('users/u1/friends/u1', { at: 1 })]);
-await expect(D, 'add someone who has no profile', 'u1', [create('users/u1/friends/ghost', { at: 1 })]);
-await expect(D, 'friend entry with an extra field', 'u1', [create('users/u1/friends/u3', { at: 1, note: 'x' })]);
-await expect(D, 'friend entry with a text date', 'u1', [create('users/u1/friends/u3', { at: 'now' })]);
-await expect(D, "add to another player's list", 'u2', [create('users/u1/friends/u3', { at: 1 })]);
+// ---- friends: request, accept, remove ----
+const req = (from, name, o = {}) => ({ username: name, avatar: 2, at: Date.now(), ...o });
+await expect(A, 'send a friend request', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
+await expect(D, 'same request again', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
+await expect(D, 'request to yourself', 'u1', [create('users/u1/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
+await expect(D, 'request in another player\'s name', 'u3', [create('users/u2/requests/u1x', req('u1x', 'alice'))]);
+await expect(D, 'request with someone else\'s username', 'u3', [create('users/u1/requests/u3', req('u3', 'bob'))]);
+await expect(D, 'request with a text avatar', 'u3', [create('users/u1/requests/u3', req('u3', 'carol', { avatar: '<b>x</b>' }))]);
+await expect(D, 'request with an extra field', 'u3', [create('users/u1/requests/u3', req('u3', 'carol', { note: 'hi' }))]);
+await expect(D, 'request to a player with no profile', 'u3', [create('users/ghost/requests/u3', req('u3', 'carol'))]);
+await expect(D, 'add a friend with no request', 'u1', [create('users/u1/friends/u2', { at: 1 })]);
+await expect(D, 'add yourself to the sender\'s list with no request', 'u2', [create('users/u3/friends/u2', { at: 1 })]);
+await expect(D, 'accept together with someone who sent no request', 'u2', [create('users/u2/friends/u1', { at: 1 }), create('users/u2/friends/u3', { at: 1 })]);
+await expect(D, 'sender adds themselves to the receiver\'s list', 'u1', [create('users/u2/friends/u1', { at: 1 })]);
+await expect(D, 'friend entry with an extra field', 'u2', [create('users/u2/friends/u1', { at: 1, note: 'x' })]);
+await expect(D, 'friend entry with a text date', 'u2', [create('users/u2/friends/u1', { at: 'now' })]);
+await expect(D, 'someone else deletes the request', 'u3', [{ delete: `${ROOT}/users/u2/requests/u1` }]);
+await expect(A, 'accept: both sides and delete the request', 'u2', [create('users/u2/friends/u1', { at: Date.now() }), create('users/u1/friends/u2', { at: Date.now() }), { delete: `${ROOT}/users/u2/requests/u1` }]);
+await expect(D, 'request when already friends', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
 await expect(D, 'edit a friend entry', 'u1', [update('users/u1/friends/u2', { at: 2 })]);
-await expect(D, "remove from another player's list", 'u2', [{ delete: `${ROOT}/users/u1/friends/u2` }]);
-await expect(A, 'remove a friend', 'u1', [{ delete: `${ROOT}/users/u1/friends/u2` }]);
+await expect(D, 'remove from a stranger\'s list', 'u3', [{ delete: `${ROOT}/users/u1/friends/u2` }]);
+await expect(A, 'remove a friend (both sides)', 'u1', [{ delete: `${ROOT}/users/u1/friends/u2` }, { delete: `${ROOT}/users/u2/friends/u1` }]);
+await expect(A, 'send a request again after removal', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
+await expect(A, 'decline: receiver deletes the request', 'u2', [{ delete: `${ROOT}/users/u2/requests/u1` }]);
+await expect(A, 'send a request to cancel', 'u1', [create('users/u2/requests/u1', req('u1', 'alice', { avatar: 5 }))]);
+await expect(A, 'sender cancels', 'u1', [{ delete: `${ROOT}/users/u2/requests/u1` }]);
 
 // ---- nothing can be changed or removed afterwards ----
 await expect(D, 'edit a result', 'u1', [update(`days/${TODAY}_level_easy/entries/u1`, { score: 500 })]);

@@ -17,7 +17,7 @@ and column; pets may not touch, even diagonally. Every board has exactly one sol
 
 ```powershell
 npm run dev            # static server on http://localhost:5173 (add ?demo to use the offline localStorage backend)
-npm test               # verify-season (instant), verify-puzzles (about 11 minutes; add --full to the script to recheck every Hard board's earlier attempts) then verify-hints (seconds)
+npm test               # verify-season, verify-score, verify-compare (instant), verify-puzzles (about 11 minutes; add --full to the script to recheck every Hard board's earlier attempts) then verify-hints (seconds)
 npm run test:rules     # firestore.rules against the emulator (Java 17+, uses firebase-tools@13 via npx)
 npm run build:puzzles  # regenerate public/puzzles.json (several minutes on worker threads; only when seeds, sizes or difficulty bands change)
 firebase deploy --project petdoku-101 --only hosting                   # both sites
@@ -35,6 +35,7 @@ results are rejected by the old rules.
 | `public/js/app.js` | All UI and game logic: screens, board, taps, hints UI, results, share, leaderboard, how-to |
 | `public/js/puzzle.js` | Seeded generator, solver, difficulty bands (`BANDS`, `generateGraded`), daily schedule (`levelFor`), level configs (`DIFFS`, `configFor`), scoring (`scoreFor`) |
 | `public/js/grade.js` | Difficulty grade of a board (`gradePuzzle`): solves it with the hint engine and counts the kinds of step needed; no DOM |
+| `public/js/compare.js` | Head-to-head maths (`h2h`, `dir`, `rel`); no DOM so `scripts/verify-compare.js` can test it |
 | `public/js/hints.js` | Pure hint engine (`nextHint`, `applyHint`); no DOM so scripts can test it |
 | `public/js/backend.js` | Two backends with one interface: local demo (localStorage) and Firebase |
 | `public/js/pets.js` | SVG sprite for the nine animals (`dressPets` redraws it with accessories) |
@@ -47,6 +48,7 @@ results are rejected by the old rules.
 | `scripts/verify-puzzles.js` | Checks every stored board: size, unique solution, matches the seeded generator, inside its difficulty band |
 | `scripts/verify-hints.js` | Solves every board using hints only; fails on any unsound step |
 | `scripts/verify-score.js` | The score breakdown adds up to `scoreFor` |
+| `scripts/verify-compare.js` | Head-to-head maths: wins, ties, run of wins, per-game tally, radar scale |
 | `scripts/verify-season.js` | Season boundary dates, greetings, an accessory for every pet |
 | `scripts/verify-rules.js` | Allowed/denied cases for `firestore.rules`, run inside the Firestore emulator |
 | `firestore.rules` | Username registry, profiles, create-only daily results |
@@ -115,7 +117,7 @@ results are rejected by the old rules.
 - **Leaderboard loading**: `rankSeen` keeps each fetched list for the page visit. A seen list is drawn at once,
   refetched, and redrawn only if it changed. Rows are drawn before `points()` returns; `tagLevels` then adds the
   `Lv` tags in place so an open score breakdown stays open. The result sheet's rank lookup does not use this cache, and submitting a result clears it.
-- **Compare** (`compare`, `h2h` in `app.js`): no friend list (a friends/requests feature was built and then removed; its Firestore documents, if any, are unreachable since the rules no longer match them). Any player can be compared: an opened leaderboard row has a "Compare with @name" button (hidden on your own row) and an All-time row opens the comparison directly. `compare` loads both players' results with `S.be.entriesOf(uid)` (collection-group query on `uid`, filtered to 30 days in the app) and the other player's current profile with `S.be.profile(uid)`. `h2h` does the maths: shared boards matched by date and game, compared by `sortKey`, wins, per-game tally, run of wins, per-side averages and per-day points. The sheet has an SVG radar and area chart (no libraries; motion skipped under `prefers-reduced-motion`). Everything read goes through `cleanUser` / `cleanEntry`.
+- **Compare** (`compare`, `h2h` in `app.js`): no friend list (a friends/requests feature was built and then removed; its Firestore documents, if any, are unreachable since the rules no longer match them). Any player can be compared: an opened leaderboard row has a "Compare with @name" button (hidden on your own row) and an All-time row opens the comparison directly. `compare` loads both players' results with `S.be.entriesOf(uid, from)` through `entriesSince` (kept 5 minutes per player; a collection-group query on `uid` plus `date >= from`, so it needs the composite index in `firestore.indexes.json`; without the index it falls back to reading everything and filtering) and the other player's current profile with `S.be.profile(uid)`. `h2h` (in `public/js/compare.js`, no DOM, tested by `scripts/verify-compare.js`) does the maths: shared boards matched by date and game, compared by `sortKey`, wins, per-game tally, run of wins, per-side averages and per-day points. The sheet has an SVG radar and area chart (no libraries; motion skipped under `prefers-reduced-motion`). Everything read goes through `cleanUser` / `cleanEntry`.
 - **Me** (`me`): level ring from `totalPoints` (`levelOf`: level L starts at 400 x (L-1)^2; `RANKS` names), compact streak card with a 7-day strip, 20 badges (`badgeList`: add one by adding a row; keep the grid at 20; a dot marks new ones, tracked in `purr:badges:<uid>`; tap shows the rule via `data-bdg`), stat tiles. Badges come from `hist()` (ranked only, via `myGames`), so they depend on local history (`restoreHist` after a sign-in). The leaderboard rows show `Lv N` from `S.be.points(uids)` (one `in` query per 30 players; the all-time tab reuses its own totals).
 - **Result sheet** (`resultSheet(mode, date, rec, fromHome, diff, fresh)`): the rank line is a highlighted box (`.rankbox`, gold for the top three); `fresh` lists badges this solve unlocked (`checkWin` compares `earnedBadges()` before and after saving the result) and shows them in a green "unlocked" box; a "Keep your progress" box for unlinked players until `SAVE_PROMO_END` (9 Dec 2026), stars with a one-line explanation (`starNote`), hearts, three facts
   (score or final time, solve time, hints used), rank, Share, See leaderboard, Other levels (Score Attack), Done.

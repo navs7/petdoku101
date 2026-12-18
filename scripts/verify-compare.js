@@ -1,0 +1,36 @@
+// Checks the head-to-head maths (public/js/compare.js) with small hand-made players.
+import { h2h, dir, rel } from '../public/js/compare.js';
+
+let failed = 0;
+const eq = (label, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) { failed++; console.log(`FAIL  ${label}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); } else console.log(`ok    ${label}`); };
+
+const TODAY = '2026-12-18';
+// Score Attack ranks by sortKey ascending (lower = better); results older than `from` must be ignored.
+const e = (date, game, sortKey, o = {}) => ({ date, game, sortKey, score: 500, ms: 60000, mistakes: 0, hints: 0, ...o });
+const me = [e('2026-12-18', 'level_easy', 100), e('2026-12-17', 'level_easy', 300), e('2026-12-16', 'time', 50000, { ms: 50000 }), e('2026-12-15', 'level_hard', 500), e('2026-11-01', 'level_easy', 1), e('2026-12-14', 'level', 1)];
+const you = [e('2026-12-18', 'level_easy', 200), e('2026-12-17', 'level_easy', 250), e('2026-12-16', 'time', 50000, { ms: 50000 }), e('2026-11-01', 'level_easy', 9), e('2026-12-14', 'level', 9)];
+const r = h2h(me, you, '2026-12-01', TODAY);
+
+eq('shared boards only (hard 15 Dec has no pair, old and legacy rows ignored)', r.n, 3);
+eq('you win a board with the lower rank key', r.rounds[2].r, 1);
+eq('they win when their key is lower', r.rounds[1].r, -1);
+eq('equal keys are a tie', r.rounds[0].r, 0);
+eq('totals', [r.you, r.them, r.tie], [1, 1, 1]);
+eq('per game (Easy 1:1, Time level)', [r.byGame[0].you, r.byGame[0].them, r.byGame[3].tie], [1, 1, 1]);
+eq('a tie ends a run of wins', r.run, { who: 1, len: 1 });
+const sweep = h2h([e('2026-12-16', 'level_easy', 1), e('2026-12-17', 'level_easy', 1), e('2026-12-18', 'level_easy', 1)], [e('2026-12-16', 'level_easy', 2), e('2026-12-17', 'level_easy', 2), e('2026-12-18', 'level_easy', 2)], '2026-12-01', TODAY);
+eq('three wins in a row', sweep.run, { who: 1, len: 3 });
+eq('14 days ending today', [r.days.length, r.days[13]], [14, TODAY]);
+eq('points per day', r.a.ys[13], 500);
+eq('no shared boards: nothing to average', h2h(me, [], '2026-12-01', TODAY).a.ms, null);
+
+eq('dir: higher is better', [dir(5, 3, 1), dir(3, 5, 1), dir(4, 4, 1)], [1, 2, 0]);
+eq('dir: lower is better', [dir(3, 5, -1), dir(5, 3, -1)], [1, 2]);
+eq('dir: unknown value', dir(null, 3, 1), 0);
+eq('rel: higher is better, scaled to the better one', rel(50, 100, 1), [0.5, 1]);
+eq('rel: lower is better (faster scores higher)', rel(30000, 60000, -1), [1, 0.5]);
+eq('rel: never below 0.12', rel(1, 1000, 1)[0], 0.12);
+eq('rel: unknown is mid-scale', rel(null, 5, 1), [0.5, 0.5]);
+
+console.log(failed ? `\n${failed} failed` : '\nall compare checks passed');
+process.exit(failed ? 1 : 0);

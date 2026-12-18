@@ -65,15 +65,14 @@ function localBackend() {
     },
     async board(dayId) { return Object.values(ls.get('purr:entries:' + dayId, {})).map(cleanEntry).sort((a, b) => a.sortKey - b.sortKey).slice(0, 50); },
     async points(uids) { const u = users(); return Object.fromEntries(uids.filter((k) => u[k]).map((k) => [k, u[k].totalPoints || 0])); },
-    async findUser(name) { const u = Object.values(users()).find((x) => x.username === name); return u ? cleanUser(u) : null; },
     async profile(uid) { const u = users()[uid]; return u ? cleanUser(u) : null; },
-    async entriesOf(who) {
+    async entriesOf(who, from = '') {
       const out = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         if (!k.startsWith('purr:entries:')) continue;
         const e = ls.get(k, {})[who], dayId = k.slice(13);
-        if (e) out.push({ date: dayId.slice(0, 10), game: dayId.slice(11), ...cleanEntry(e) });
+        if (e && dayId.slice(0, 10) >= from) out.push({ date: dayId.slice(0, 10), game: dayId.slice(11), ...cleanEntry(e) });
       }
       return out;
     },
@@ -178,9 +177,14 @@ async function firebaseBackend() {
       const d = await F.getDoc(F.doc(db, 'users', id(who)));
       return d.exists() ? { ...cleanUser(d.data()), uid: d.id } : null;
     },
-    async entriesOf(who) {
-      const q = F.query(F.collectionGroup(db, 'entries'), F.where('uid', '==', who));
-      return (await F.getDocs(q)).docs.map((d) => { const dayId = d.ref.parent.parent.id; return { date: dayId.slice(0, 10), game: dayId.slice(11), ...cleanEntry(d.data()) }; });
+    // A player's results from `from` (YYYY-MM-DD) on. The (uid, date) index makes this read only those days; until that
+    // index is built the query is refused, and the whole history is read instead.
+    async entriesOf(who, from = '') {
+      const base = [F.collectionGroup(db, 'entries'), F.where('uid', '==', who)];
+      const get = async (q) => (await F.getDocs(q)).docs.map((d) => { const dayId = d.ref.parent.parent.id; return { date: dayId.slice(0, 10), game: dayId.slice(11), ...cleanEntry(d.data()) }; });
+      if (!from) return get(F.query(...base));
+      try { return await get(F.query(...base, F.where('date', '>=', from))); }
+      catch (e) { if (e.code !== 'failed-precondition') throw e; return (await get(F.query(...base))).filter((x) => x.date >= from); }
     },
     async season() {
       const q = F.query(F.collection(db, 'users'), F.orderBy('totalPoints', 'desc'), F.limit(50));

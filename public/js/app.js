@@ -3,6 +3,7 @@ import { ANIMALS, pet, mountSprite } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { nextHint, applyHint, unitCells } from './hints.js';
 import { createBackend, USERNAME_RE, ls } from './backend.js';
+import { GAMES, h2h, dir, rel } from './compare.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
@@ -516,45 +517,30 @@ function pickDate(sel, onPick) {
 // ---------------- compare ----------------
 const H2H_DAYS = 30;
 // Both players' ranked results from the last H2H_DAYS days, matched board by board.
-const GAMES = [['level_easy', 'Easy'], ['level_moderate', 'Moderate'], ['level_hard', 'Hard'], ['time', 'Time']];
-function h2h(a, b, from) {
-  const keep = (l) => l.filter((e) => e.date >= from && e.game !== 'level');
-  const A = keep(a), B = keep(b), theirs = new Map(B.map((e) => [e.date + e.game, e]));
-  const rounds = []; // boards both played, oldest first; r: 1 you won, -1 they won, 0 level
-  let msA = 0, msB = 0;
-  for (const e of A) {
-    const f = theirs.get(e.date + e.game);
-    if (!f) continue;
-    msA += e.ms; msB += f.ms;
-    rounds.push({ date: e.date, game: e.game, r: e.sortKey < f.sortKey ? 1 : e.sortKey > f.sortKey ? -1 : 0 });
-  }
-  rounds.sort((x, y) => (x.date + x.game < y.date + y.game ? -1 : 1));
-  const n = rounds.length, count = (r, g) => rounds.filter((x) => x.r === r && (!g || x.game === g)).length;
-  const avg = (l, f) => (l.length ? l.reduce((t, e) => t + f(e), 0) / l.length : null);
-  const days = [...Array(14)].map((_, i) => addDays(S.today, i - 13));
-  const perDay = (l) => days.map((d) => l.filter((e) => e.date === d).reduce((t, e) => t + e.score, 0));
-  const side = (l, ms) => {
-    const ys = perDay(l), best = Math.max(0, ...ys), real = l.filter((e) => e.ms > 0);
-    return { pts: avg(l, (e) => e.score), ms: n ? ms / n : null, fast: real.length ? Math.min(...real.map((e) => e.ms)) : null, clean: avg(l, (e) => (e.mistakes ? 0 : 100)), nohint: avg(l, (e) => (e.hints ? 0 : 100)), hints: avg(l, (e) => e.hints), games: l.length, ys, best, bestAt: best ? days[ys.indexOf(best)] : null };
-  };
-  let run = { who: 0, len: 0 }; // who has won the latest boards in a row
-  for (let i = rounds.length - 1; i >= 0 && rounds[i].r; i--) { if (run.len && rounds[i].r !== run.who) break; run = { who: rounds[i].r, len: run.len + 1 }; }
-  return { rounds, n, you: count(1), them: count(-1), tie: count(0), run, days, byGame: GAMES.map(([g, l]) => ({ l, you: count(1, g), them: count(-1, g), tie: count(0, g) })), a: side(A, msA), b: side(B, msB) };
+// A player's results from `from` on, kept for 5 minutes so opening a comparison again (or the same player twice) costs no reads.
+const entryCache = new Map();
+async function entriesSince(uid, from) {
+  const c = entryCache.get(uid);
+  if (c && c.from <= from && Date.now() - c.at < 300000) return c.list;
+  const list = await S.be.entriesOf(uid, from);
+  entryCache.set(uid, { from, at: Date.now(), list });
+  return list;
 }
 async function compare(f) {
+  if ($('#cmp')) return; // a comparison is already open (a quick double tap)
   const s = sheet(`<h2>Head to head</h2><div id="cmp">${runner('Comparing…')}</div>`);
   const box = $('#cmp', s);
   let mine, theirs;
   try {
     let prof;
-    [mine, theirs, prof] = await Promise.all([S.be.entriesOf(S.me.uid), S.be.entriesOf(f.uid), S.be.profile(f.uid)]);
+    const from = addDays(S.today, 1 - H2H_DAYS);
+    [mine, theirs, prof] = await Promise.all([entriesSince(S.me.uid, from), entriesSince(f.uid, from), S.be.profile(f.uid)]);
     f = { ...f, ...(prof || {}) }; // current streak, level and points of that player
   }
   catch (e) { console.error(e); box.innerHTML = '<div class="empty">Could not load the comparison.</div>'; return; }
   if (!s.isConnected) return;
-  const r = h2h(mine, theirs, addDays(S.today, 1 - H2H_DAYS)), me = S.me, N = esc(f.username);
+  const r = h2h(mine, theirs, addDays(S.today, 1 - H2H_DAYS), S.today), me = S.me, N = esc(f.username);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const dir = (x, y, d) => (x == null || y == null || x === y ? 0 : (x > y) === (d > 0) ? 1 : 2); // 1: you ahead, 2: they are
   // ---- scoreboard rows
   const stats = [
     ['Points per game', r.a.pts, r.b.pts, 1, (v) => Math.round(v).toLocaleString()],
@@ -576,12 +562,6 @@ async function compare(f) {
       <div class="cb"><div class="ta"><i class="${w === 1 ? 'w' : ''}" data-w="${len(x)}"></i></div><div class="tb"><i class="${w === 2 ? 'w' : ''}" data-w="${len(y)}"></i></div></div></div>`;
   };
   // ---- play style radar: each axis is scaled to the better of the two players
-  const rel = (x, y, d) => {
-    if (x == null || y == null) return [0.5, 0.5];
-    const m = d > 0 ? Math.max(x, y) : Math.min(x, y);
-    if (!m) return d > 0 ? [0.5, 0.5] : [x ? 0.12 : 1, y ? 0.12 : 1];
-    return [x, y].map((v) => Math.max(0.12, d > 0 ? v / m : m / (v || 1e-9)));
-  };
   const axes = [['Speed', r.a.ms, r.b.ms, -1], ['Accuracy', r.a.clean, r.b.clean, 1], ['No hints', r.a.nohint, r.b.nohint, 1], ['Streak', me.bestStreak || 0, f.bestStreak || 0, 1], ['Activity', r.a.games, r.b.games, 1], ['Experience', me.totalPoints || 0, f.totalPoints || 0, 1]];
   const RC = [150, 118], RR = 76, ang = (i) => ((-90 + i * 60) * Math.PI) / 180;
   const at = (i, v) => [RC[0] + RR * v * Math.cos(ang(i)), RC[1] + RR * v * Math.sin(ang(i))].map((n) => n.toFixed(1)).join(' ');

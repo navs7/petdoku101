@@ -62,6 +62,18 @@ service cloud.firestore {
         && (d.bestStreak == old.get('bestStreak', 0) || d.bestStreak == d.streak);
     }
 
+    // Friends: a private list per player (one-way follow, nobody is told). Only the owner can read or change it,
+    // and an entry must point at a real profile other than their own.
+    match /users/{uid}/friends/{fid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && fid != uid
+        && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at is number
+        && exists(userPath(fid));
+      allow update: if false;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
     // Daily results: days/{YYYY-MM-DD_<game>}/entries/{uid}, where <game> is level_easy, level_moderate,
     // level_hard or time. One write per player per board. (Plain _level ids are older results, now read-only.)
     // Scores are computed by the player's device, so they cannot be proven here; these checks keep every

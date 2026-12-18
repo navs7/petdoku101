@@ -65,6 +65,20 @@ function localBackend() {
     },
     async board(dayId) { return Object.values(ls.get('purr:entries:' + dayId, {})).map(cleanEntry).sort((a, b) => a.sortKey - b.sortKey).slice(0, 50); },
     async points(uids) { const u = users(); return Object.fromEntries(uids.filter((k) => u[k]).map((k) => [k, u[k].totalPoints || 0])); },
+    async findUser(name) { const u = Object.values(users()).find((x) => x.username === name); return u ? cleanUser(u) : null; },
+    async friends() { const u = users(); return ls.get('purr:friends:' + me, []).filter((k) => u[k]).map((k) => cleanUser(u[k])); },
+    async addFriend(fid) { const k = 'purr:friends:' + me, l = ls.get(k, []); if (!l.includes(fid)) ls.set(k, [...l, fid]); },
+    async removeFriend(fid) { const k = 'purr:friends:' + me; ls.set(k, ls.get(k, []).filter((x) => x !== fid)); },
+    async entriesOf(who) {
+      const out = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k.startsWith('purr:entries:')) continue;
+        const e = ls.get(k, {})[who], dayId = k.slice(13);
+        if (e) out.push({ date: dayId.slice(0, 10), game: dayId.slice(11), ...cleanEntry(e) });
+      }
+      return out;
+    },
     async season() { return Object.values(users()).map(cleanUser).sort((a, b) => b.totalPoints - a.totalPoints).slice(0, 50); },
     async signOut() { ls.set('purr:me', null); me = null; },
   };
@@ -94,6 +108,15 @@ async function firebaseBackend() {
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
   let uid = null, profile = null;
+  // Profiles for a list of players (Firestore 'in' takes 30 ids at a time).
+  const profiles = async (uids) => {
+    const out = [], ids = [...new Set(uids)].filter(Boolean);
+    for (let i = 0; i < ids.length; i += 30) {
+      const q = F.query(F.collection(db, 'users'), F.where(F.documentId(), 'in', ids.slice(i, i + 30)));
+      (await F.getDocs(q)).docs.forEach((d) => out.push({ ...cleanUser(d.data()), uid: d.id }));
+    }
+    return out;
+  };
   const NO_POPUP = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'];
   // Google refuses sign-in inside the in-app browsers of social apps; no popup or redirect gets around that.
   const guardInApp = () => { if (/FBAN|FBAV|Instagram|Snapchat|TikTok|MicroMessenger|Line\/|; wv\)/i.test(navigator.userAgent)) throw Object.assign(new Error('inapp'), { inapp: true }); };
@@ -151,13 +174,20 @@ async function firebaseBackend() {
       return (await F.getDocs(q)).docs.map((d) => cleanEntry(d.data()));
     },
     // totalPoints for a list of players (Firestore 'in' takes 30 ids at a time), to show their level
-    async points(uids) {
-      const out = {}, ids = [...new Set(uids)].filter(Boolean);
-      for (let i = 0; i < ids.length; i += 30) {
-        const q = F.query(F.collection(db, 'users'), F.where(F.documentId(), 'in', ids.slice(i, i + 30)));
-        (await F.getDocs(q)).docs.forEach((d) => { out[d.id] = cleanUser(d.data()).totalPoints; });
-      }
-      return out;
+    async points(uids) { return Object.fromEntries((await profiles(uids)).map((u) => [u.uid, u.totalPoints])); },
+    // Friends: a private list under the player's own document; every profile and result comes back through cleanUser / cleanEntry.
+    async findUser(name) {
+      const n = await F.getDoc(F.doc(db, 'usernames', name));
+      if (!n.exists()) return null;
+      const u = await F.getDoc(F.doc(db, 'users', id(n.data().uid)));
+      return u.exists() ? { ...cleanUser(u.data()), uid: u.id } : null;
+    },
+    async friends() { return profiles((await F.getDocs(F.collection(db, 'users', uid, 'friends'))).docs.map((d) => d.id)); },
+    async addFriend(fid) { await F.setDoc(F.doc(db, 'users', uid, 'friends', fid), { at: Date.now() }); },
+    async removeFriend(fid) { await F.deleteDoc(F.doc(db, 'users', uid, 'friends', fid)); },
+    async entriesOf(who) {
+      const q = F.query(F.collectionGroup(db, 'entries'), F.where('uid', '==', who));
+      return (await F.getDocs(q)).docs.map((d) => { const dayId = d.ref.parent.parent.id; return { date: dayId.slice(0, 10), game: dayId.slice(11), ...cleanEntry(d.data()) }; });
     },
     async season() {
       const q = F.query(F.collection(db, 'users'), F.orderBy('totalPoints', 'desc'), F.limit(50));

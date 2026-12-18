@@ -115,6 +115,7 @@ results are rejected by the old rules.
 - **Leaderboard loading**: `rankSeen` keeps each fetched list for the page visit. A seen list is drawn at once,
   refetched, and redrawn only if it changed. Rows are drawn before `points()` returns; `tagLevels` then adds the
   `Lv` tags in place so an open score breakdown stays open. The result sheet's rank lookup does not use this cache, and submitting a result clears it.
+- **Friends** (`friends`, `compare`, `h2h` in `app.js`): fifth nav tab. Friend list is `users/{uid}/friends/{friendUid}` (`{ at }`, owner-only in the rules; local demo keeps `purr:friends:<uid>`). The list shows you and your friends ranked by `totalPoints`; a friend opens a sheet with a head-to-head built on the client from `S.be.entriesOf(uid)` (collection-group query on `uid`, all of a player's results, filtered to 30 days in the app) for both players. Boards are matched by date and game and compared by `sortKey`. Backend calls: `findUser(name)`, `friends()`, `addFriend`, `removeFriend`, `entriesOf`; everything goes through `cleanUser` / `cleanEntry`. Not done: day replay (needs a move log in the result) and challenges.
 - **Me** (`me`): level ring from `totalPoints` (`levelOf`: level L starts at 400 x (L-1)^2; `RANKS` names), compact streak card with a 7-day strip, 20 badges (`badgeList`: add one by adding a row; keep the grid at 20; a dot marks new ones, tracked in `purr:badges:<uid>`; tap shows the rule via `data-bdg`), stat tiles. Badges come from `hist()` (ranked only, via `myGames`), so they depend on local history (`restoreHist` after a sign-in). The leaderboard rows show `Lv N` from `S.be.points(uids)` (one `in` query per 30 players; the all-time tab reuses its own totals).
 - **Result sheet** (`resultSheet(mode, date, rec, fromHome, diff, fresh)`): the rank line is a highlighted box (`.rankbox`, gold for the top three); `fresh` lists badges this solve unlocked (`checkWin` compares `earnedBadges()` before and after saving the result) and shows them in a green "unlocked" box; a "Keep your progress" box for unlinked players until `SAVE_PROMO_END` (9 Dec 2026), stars with a one-line explanation (`starNote`), hearts, three facts
   (score or final time, solve time, hints used), rank, Share, See leaderboard, Other levels (Score Attack), Done.
@@ -147,7 +148,7 @@ localStorage (per browser):
 | `purr:settings`, `purr:seenHowTo` | preferences |
 | `purr:users`, `purr:me`, `purr:entries:<dayId>` | demo backend only |
 
-Firestore: `usernames/{name}`, `users/{uid}`, `days/{YYYY-MM-DD_<slot>}/entries/{uid}` (create-only; `sortKey` ascending = rank).
+Firestore: `usernames/{name}`, `users/{uid}`, `users/{uid}/friends/{friendUid}`, `days/{YYYY-MM-DD_<slot>}/entries/{uid}` (create-only; `sortKey` ascending = rank).
 
 **Legacy data.** Until 21 November 2026 Score Attack was a single fixed-size board per day, stored under plain
 `level` (hist key, lost key, and `days/{date}_level`). `recOf`, `lostOf`, `boardFor` and `lvlCfg` in `app.js`

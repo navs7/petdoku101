@@ -110,6 +110,17 @@ await expect(D, 'late result also lengthening the streak', 'u3', result('u3', 'c
 await expect(D, 'late result claiming a later date', 'u3', result('u3', 'carol', 'level_moderate', late, { date: day(-1), stats: { lastDate: day(1) } }));
 await expect(A, 'late result keeping date and streak', 'u3', result('u3', 'carol', 'level_moderate', late, { date: day(-1), stats: { lastDate: TODAY } }));
 
+// ---- friends ----
+await expect(A, 'add a friend', 'u1', [create('users/u1/friends/u2', { at: Date.now() })]);
+await expect(D, 'add yourself', 'u1', [create('users/u1/friends/u1', { at: 1 })]);
+await expect(D, 'add someone who has no profile', 'u1', [create('users/u1/friends/ghost', { at: 1 })]);
+await expect(D, 'friend entry with an extra field', 'u1', [create('users/u1/friends/u3', { at: 1, note: 'x' })]);
+await expect(D, 'friend entry with a text date', 'u1', [create('users/u1/friends/u3', { at: 'now' })]);
+await expect(D, "add to another player's list", 'u2', [create('users/u1/friends/u3', { at: 1 })]);
+await expect(D, 'edit a friend entry', 'u1', [update('users/u1/friends/u2', { at: 2 })]);
+await expect(D, "remove from another player's list", 'u2', [{ delete: `${ROOT}/users/u1/friends/u2` }]);
+await expect(A, 'remove a friend', 'u1', [{ delete: `${ROOT}/users/u1/friends/u2` }]);
+
 // ---- nothing can be changed or removed afterwards ----
 await expect(D, 'edit a result', 'u1', [update(`days/${TODAY}_level_easy/entries/u1`, { score: 500 })]);
 await expect(D, 'delete a result', 'u1', [{ delete: `${ROOT}/days/${TODAY}_level_easy/entries/u1` }]);

@@ -11,6 +11,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --paper: #1C1610; --paper2: #261E16; --card: #2B2219; --ink: #F6EBDA; --ink2: #B9A892; --line: #41352A; --accent: #F07B4C; --accent-soft: #4A2C1F; --sage-soft: #28392C; --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 24px -14px rgba(0,0,0,.7); }
 }
+:root[data-theme="dark"] { --paper: #1C1610; --paper2: #261E16; --card: #2B2219; --ink: #F6EBDA; --ink2: #B9A892; --line: #41352A; --accent: #F07B4C; --accent-soft: #4A2C1F; --sage-soft: #28392C; --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 24px -14px rgba(0,0,0,.7); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.4; overscroll-behavior: none; }
 body { min-height: 100dvh; }
@@ -58,6 +59,13 @@ p { margin: 0; text-wrap: pretty; }
 .chips { display: flex; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--card); box-shadow: 0 0 0 1.5px var(--line); font-weight: 700; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .chip svg { width: 16px; height: 16px; fill: var(--gold); }
+.chip-ic { padding: 6px 9px; }
+.chip-ic svg { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.chip-ic:active { transform: translateY(1px); }
+/* theme change: the old and new page are stacked and the new one is revealed by a growing circle (set in app.js) */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
 .hello { margin-bottom: 18px; }
 .hello small { color: var(--ink2); font-weight: 500; font-size: .95rem; }
 .hello h1 { font-size: 2rem; font-weight: 800; line-height: 1.05; }
@@ -365,9 +373,11 @@ p { margin: 0; text-wrap: pretty; }
 :root[data-season="christmas"] { --paper: #F5F6F1; --paper2: #E6EDE4; --card: #FFFFFF; --ink: #22291F; --ink2: #55665A; --line: #D5DFD3; --accent: #C62F3B; --accent-d: #97202C; --accent-soft: #F8DADC; --sage: #2C7A4B; --sage-soft: #CFE7D6; --flake: #8DB9DA; }
 :root[data-season="newyear"] { --paper: #F7F4FC; --paper2: #EBE4F7; --card: #FFFFFF; --ink: #1F1838; --ink2: #5D5480; --line: #DDD3EF; --accent: #6B3FC4; --accent-d: #4C2A93; --accent-soft: #E6DBFA; --sage: #8A6100; --sage-soft: #F8E8B8; }
 @media (prefers-color-scheme: dark) {
-  :root[data-season="christmas"] { --paper: #0F1A14; --paper2: #16251C; --card: #1C2E23; --ink: #F3F1E7; --ink2: #A8BCAE; --line: #2D4337; --accent: #E04B57; --accent-d: #A62C38; --accent-soft: #45222A; --sage: #3F9463; --sage-soft: #1F3C2B; --flake: #fff; }
-  :root[data-season="newyear"] { --paper: #110E22; --paper2: #191532; --card: #221D40; --ink: #F4F1FF; --ink2: #B3AAD6; --line: #382F60; --accent: #8D63E6; --accent-d: #5F3DB0; --accent-soft: #32245C; --sage: #A87A12; --sage-soft: #3A2E16; }
+  :root:not([data-theme="light"])[data-season="christmas"] { --paper: #0F1A14; --paper2: #16251C; --card: #1C2E23; --ink: #F3F1E7; --ink2: #A8BCAE; --line: #2D4337; --accent: #E04B57; --accent-d: #A62C38; --accent-soft: #45222A; --sage: #3F9463; --sage-soft: #1F3C2B; --flake: #fff; }
+  :root:not([data-theme="light"])[data-season="newyear"] { --paper: #110E22; --paper2: #191532; --card: #221D40; --ink: #F4F1FF; --ink2: #B3AAD6; --line: #382F60; --accent: #8D63E6; --accent-d: #5F3DB0; --accent-soft: #32245C; --sage: #A87A12; --sage-soft: #3A2E16; }
 }
+:root[data-theme="dark"][data-season="christmas"] { --paper: #0F1A14; --paper2: #16251C; --card: #1C2E23; --ink: #F3F1E7; --ink2: #A8BCAE; --line: #2D4337; --accent: #E04B57; --accent-d: #A62C38; --accent-soft: #45222A; --sage: #3F9463; --sage-soft: #1F3C2B; --flake: #fff; }
+:root[data-theme="dark"][data-season="newyear"] { --paper: #110E22; --paper2: #191532; --card: #221D40; --ink: #F4F1FF; --ink2: #B3AAD6; --line: #382F60; --accent: #8D63E6; --accent-d: #5F3DB0; --accent-soft: #32245C; --sage: #A87A12; --sage-soft: #3A2E16; }
 .greet { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--ink); font: 800 .92rem var(--display); }
 
 /* One decoration layer over the menu screens: transform and opacity animations only, hidden while a board

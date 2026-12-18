@@ -148,6 +148,7 @@ localStorage (per browser):
 | `purr:g2:<uid>:<slot>:<date>` | saved in-progress game (`at` = time saved, `paused` = clock stopped) |
 | `purr:lost:<uid>:<slot>:<date>` | out-of-lives marker (ranked games only) |
 | `purr:settings`, `purr:seenHowTo` | preferences |
+| `purr:theme` | `light` or `dark`, set by the sun/moon chip next to the streak on Home; absent = follow the phone (`applyTheme` in `app.js` sets `data-theme` on `<html>`; the click handler wraps it in `document.startViewTransition` so the new theme spreads from the button as a growing circle, skipped under `prefers-reduced-motion` or where the API is missing; `app.css` has a `[data-theme="dark"]` copy of every dark block) |
 | `purr:users`, `purr:me`, `purr:entries:<dayId>` | demo backend only |
 
 Firestore: `usernames/{name}`, `users/{uid}`, `days/{YYYY-MM-DD_<slot>}/entries/{uid}` (create-only; `sortKey` ascending = rank).

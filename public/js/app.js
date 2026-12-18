@@ -23,6 +23,8 @@ const I = {
   pencil: '<path d="M4 20l1-5L16 4a2.1 2.1 0 0 1 3 3L8 18z"/>',
   bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
   share: '<path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.1 1.1M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   flame: '<path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z"/>',
   star: '<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.5 5.7 21l1.5-7L2 9.3l7-.8z"/>',
 };
@@ -171,6 +173,15 @@ function sheet(html, onClose) {
 const SEASON_PREVIEW = new URLSearchParams(location.search).get('season');
 const refreshSeason = () => applySeason(SEASON_PREVIEW || seasonFor(S.today));
 
+// Theme: 'light' or 'dark' once the player has chosen one (purr:theme); until then the phone's own setting decides.
+const darkNow = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+function applyTheme(t) {
+  const root = document.documentElement, meta = document.querySelector('meta[name="theme-color"]');
+  if (t) root.dataset.theme = t; else delete root.dataset.theme;
+  if (meta) meta.content = getComputedStyle(root).getPropertyValue('--paper').trim();
+}
+applyTheme(localStorage.getItem('purr:theme'));
+
 // ---------------- boot ----------------
 async function boot() {
   mountSprite();
@@ -304,7 +315,8 @@ function home() {
   const days = [...Array(7)].map((_, i) => addDays(t, i - 6));
   return {
     html: `<div class="top"><div class="brand">${pet(0)}Petdoku</div>
-        <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span></div></div>
+        <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span>
+          <button type="button" class="chip chip-ic" id="theme" aria-label="${darkNow() ? 'Switch to light theme' : 'Switch to dark theme'}" title="${darkNow() ? 'Light theme' : 'Dark theme'}">${ico(darkNow() ? I.sun : I.moon)}</button></div></div>
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Puzzle ${lv} of 365</small><h1>Hi, @${esc(S.me.username)}</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
       <div class="cards">${levelCard}${timeCard}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
@@ -312,6 +324,20 @@ function home() {
       <p class="next">Next puzzle in <b id="cd">${untilMidnight()}</b></p>
       <footer class="more">Like Petdoku? <a href="https://navs-app-studio.web.app/" target="_blank" rel="noopener">More apps from the developer</a></footer>`,
     bind(el) {
+      $('#theme', el).addEventListener('click', () => {
+        const next = darkNow() ? 'light' : 'dark', b = $('#theme', el), dark = next === 'dark';
+        const swap = () => {
+          localStorage.setItem('purr:theme', next); applyTheme(next);
+          b.innerHTML = ico(dark ? I.sun : I.moon); b.title = dark ? 'Light theme' : 'Dark theme'; b.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+        };
+        if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return swap();
+        // The new theme spreads from the button as a circle that grows to cover the screen (View Transitions API).
+        const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+        document.startViewTransition(swap).ready.then(() => document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
+          { duration: 650, easing: 'cubic-bezier(.2, .8, .2, 1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+      });
       el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys
         const sh = e.target.closest?.('[data-share-mode]');
         if (sh && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); share(t, sh.dataset.shareMode); }

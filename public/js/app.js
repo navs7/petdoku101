@@ -13,9 +13,6 @@ const I = {
   cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
   trophy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 21h8"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
-  close: '<path d="M6 6l12 12M18 6L6 18"/>',
-  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
-  adduser: '<circle cx="10" cy="8" r="4"/><path d="M2 21c1-4 4-6 8-6M18 8v6M15 11h6"/>',
   friends: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.8 0 4.5 1.3 5 4"/>',
   grid: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', fwd: '<path d="M9 5l7 7-7 7"/>',
@@ -271,15 +268,13 @@ function go(tab) {
   $$('.burst').forEach((e) => e.remove()); // a solve shower must not follow the player off the board
   dropKind('game'); dropKind('hint');
   if (tab === 'home') dropKind('tab'); else if (!nav.layers.some((l) => l.kind === 'tab')) addLayer(() => go('home'), 'tab');
-  const view = { home, cal, ranks, friends, me }[tab]();
+  const view = { home, cal, ranks, me }[tab]();
   app.innerHTML = `<main class="screen">${view.html}</main>
-    <nav class="nav" aria-label="Main">${[['home', 'Play', I.home], ['cal', 'Calendar', I.cal], ['ranks', 'Ranks', I.trophy], ['friends', 'Friends', I.friends], ['me', 'Me', I.user]]
+    <nav class="nav" aria-label="Main">${[['home', 'Play', I.home], ['cal', 'Calendar', I.cal], ['ranks', 'Ranks', I.trophy], ['me', 'Me', I.user]]
       .map(([k, l, d]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${ico(d)}${l}</button>`).join('')}</nav>`;
   $('.nav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   window.scrollTo(0, 0);
   view.bind?.($('.screen'));
-  if (S.reqs) setBadge(S.reqs); // keep the number across redraws
-  refreshReqs();
   if (tab === 'home' && !ls.get('purr:seenHowTo')) howTo();
 }
 
@@ -389,26 +384,6 @@ function cal() {
 // ---------------- ranks ----------------
 // Loading state for a leaderboard: pets hopping across a lane above an indeterminate progress bar.
 const runner = (label = 'Fetching scores…') => `<div class="runner" role="status"><div class="lane" aria-hidden="true">${[0, 3, 2, 5].map((p, k) => `<span style="--k:${k}">${pet(p)}</span>`).join('')}</div><div class="bar" aria-hidden="true"><i></i></div><p>${label}</p></div>`;
-// Who is already a friend, or has a pending request either way, for the badge inside an opened leaderboard row. Read once a minute at most.
-let frs = null;
-async function loadFr() {
-  if (frs && Date.now() - frs.at < 60000) return frs;
-  const ids = (p) => p.then((l) => new Set(l.map((u) => u.uid)), () => new Set());
-  const [f, o, i] = await Promise.all([ids(S.be.friends()), ids(S.be.sent()), ids(S.be.requests())]);
-  return (frs = { f, o, i, at: Date.now() });
-}
-// Friend pill or a small add-friend button at the top of an opened score breakdown.
-async function fillFr(calc, u, mine) {
-  if (u.uid === mine || !calc) return;
-  const st = await loadFr();
-  if (!calc.isConnected) return;
-  $('.cfr', calc)?.remove();
-  const body = st.f.has(u.uid) ? '<span class="fpill">Friend</span>'
-    : st.o.has(u.uid) ? '<span class="fpill wait">Requested</span>'
-    : st.i.has(u.uid) ? `<button type="button" class="fpill ask" data-fr="acc">${ico(I.adduser)}Accept request</button>`
-    : `<button type="button" class="addfr" data-fr="add" aria-label="Send a friend request to @${esc(u.username)}" title="Send friend request">${ico(I.adduser)}</button>`;
-  calc.insertAdjacentHTML('afterbegin', `<div class="cfr">${body}</div>`);
-}
 const rankSeen = new Map(); // lists already fetched this visit, shown at once while a fresh copy loads
 function ranks() {
   const R = S.rank;
@@ -446,8 +421,8 @@ function ranks() {
           rows.innerHTML = list.map((u, i) => {
             const val = tab === 'season' ? `${u.totalPoints}` : tab === 'level' ? `${u.score}` : fmtTime(u.adj);
             const sub = tab === 'season' ? `${u.solved || 0} solved · ${u.streak || 0} day streak` : tab === 'level' ? `${u.diff ? '' : lvlTag(lvlCfg(date, diff, u))}${fmtTime(u.ms)} · ${heartsLeft(u.mistakes)}${u.hints ? ` · ${u.hints} ${u.hints === 1 ? 'hint' : 'hints'}` : ''}` : `${heartsLeft(u.mistakes)} · ${u.hints || 0} ${u.hints === 1 ? 'hint' : 'hints'}`;
-            const tag = tab === 'season' ? 'div' : 'button'; // a single game can be opened to show how it was scored
-            return `<${tag} class="row ${u.uid === mine ? 'me' : ''}" ${tag === 'button' ? `type="button" data-row="${i}" aria-expanded="false"` : ''} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></${tag}>`;
+            const tag = tab === 'season' && u.uid === mine ? 'div' : 'button'; // a game's row opens its score breakdown; an all-time row opens a comparison
+            return `<${tag} class="row ${u.uid === mine ? 'me' : ''}" ${tag === 'button' ? (tab === 'season' ? `type="button" data-cmp="${i}"` : `type="button" data-row="${i}" aria-expanded="false"`) : ''} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></${tag}>`;
           }).join('');
           load.user = (i) => list[i];
           load.calc = (i) => calcHtml(tab, tab === 'level' ? lvlCfg(date, diff, list[i]) : null, list[i]);
@@ -481,27 +456,16 @@ function ranks() {
         if (token === load.t) tagLevels(list, pts);
       };
       el.addEventListener('click', (e) => {
-        const fr = e.target.closest('[data-fr]');
-        if (fr) { // send or accept a friend request for the player whose breakdown is open
-          const calc = fr.closest('.calc'), u = load.user(+calc.previousElementSibling.dataset.row);
-          fr.disabled = true;
-          (fr.dataset.fr === 'acc' ? S.be.acceptRequest(u.uid) : S.be.sendRequest(u)).then(() => {
-            if (frs) { if (fr.dataset.fr === 'acc') { frs.i.delete(u.uid); frs.f.add(u.uid); } else frs.o.add(u.uid); }
-            toast(fr.dataset.fr === 'acc' ? `You and @${u.username} are now friends` : `Request sent to @${u.username}`);
-            if (fr.dataset.fr === 'acc') refreshReqs(true);
-            fillFr(calc, u, S.me.uid);
-          }, (err) => {
-            if (err.message === 'pending') { frs?.o.add(u.uid); return fillFr(calc, u, S.me.uid); }
-            console.error(err); fr.disabled = false; toast('Could not do that. Try again.');
-          });
-          return;
-        }
+        const cmp = e.target.closest('[data-cmp]');
+        if (cmp) { compare(load.user(+cmp.dataset.cmp)); return; } // head to head with that player
         const row = e.target.closest('[data-row]');
         if (row) {
           const opening = row.getAttribute('aria-expanded') !== 'true';
           $$('.calc', el).forEach((c) => c.remove());
           $$('[data-row]', el).forEach((b) => b.setAttribute('aria-expanded', 'false'));
-          if (opening) { row.setAttribute('aria-expanded', 'true'); row.insertAdjacentHTML('afterend', load.calc(+row.dataset.row)); fillFr(row.nextElementSibling, load.user(+row.dataset.row), S.me.uid); }
+          if (opening) { row.setAttribute('aria-expanded', 'true'); row.insertAdjacentHTML('afterend', load.calc(+row.dataset.row));
+            const u = load.user(+row.dataset.row);
+            if (u.uid !== S.me.uid) row.nextElementSibling.insertAdjacentHTML('afterbegin', `<div class="cfr"><button type="button" class="cmpbtn" data-cmp="${+row.dataset.row}">${ico(I.friends)}Compare with @${esc(u.username)}</button></div>`); }
           return;
         }
         const d = e.target.closest('[data-dd]');
@@ -549,104 +513,8 @@ function pickDate(sel, onPick) {
   draw();
 }
 
-// ---------------- friends ----------------
-const MAX_FRIENDS = 50, H2H_DAYS = 30;
-// Friend requests waiting for this player: shown as a number on the Friends tab. One small read, at most once a minute.
-let reqAt = 0;
-const setBadge = (n) => { S.reqs = n; $$('.nav [data-tab="friends"]').forEach((b) => { $('.dot', b)?.remove(); if (n) b.insertAdjacentHTML('beforeend', `<b class="dot" aria-label="${n} friend ${n === 1 ? 'request' : 'requests'}">${n}</b>`); }); };
-async function refreshReqs(force) {
-  if (!S.me || (!force && Date.now() - reqAt < 60000)) return;
-  reqAt = Date.now();
-  try { setBadge((await S.be.requests()).length); } catch { /* offline: keep the old count */ }
-}
-function friends() {
-  return {
-    html: `<h1 class="title">Friends</h1>
-      <p class="sub">Send a request by username. When they accept, you can compare.</p>
-      <form class="addf field" id="addf"><div class="inp"><span class="at">@</span><input id="fname" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="their username" aria-label="Friend's username"></div><button class="btn" type="submit">Send</button><div class="sug" id="sug" role="listbox" aria-label="Matching usernames" hidden></div></form>
-      <section class="fsec" aria-labelledby="h-f"><header class="fsh"><h2 id="h-f">Your friends</h2><span class="cnt" id="n-f">0</span></header><div class="rows" id="frows"></div></section>
-      <section class="fsec" id="s-r" aria-labelledby="h-r" hidden><header class="fsh"><h2 id="h-r">Requests received</h2><span class="cnt" id="n-r">0</span></header><div class="rows" id="reqs"></div></section>
-      <section class="fsec" id="s-s" aria-labelledby="h-s" hidden><header class="fsh"><h2 id="h-s">Requests sent</h2><span class="cnt" id="n-s">0</span></header><div class="rows" id="sentr"></div></section>`,
-    bind(el) {
-      const list = $('#frows', el), box = $('#reqs', el), sbox = $('#sentr', el);
-      let token = 0, shown = [], incoming = [], outgoing = [];
-      const load = async () => {
-        const t = ++token, wait = setTimeout(() => { if (t === token && !shown.length) list.innerHTML = runner('Loading friends…'); }, 150);
-        let fl;
-        try { [fl, incoming, outgoing] = await Promise.all([S.be.friends(), S.be.requests().catch(() => incoming), S.be.sent().catch(() => outgoing)]); } catch (e) { console.error(e); clearTimeout(wait); if (t === token) list.innerHTML = '<div class="empty">Could not load your friends.</div>'; return; }
-        clearTimeout(wait);
-        if (t !== token) return;
-        frs = null; reqAt = Date.now(); setBadge(incoming.length);
-        const sec = (id, n) => { $('#s-' + id, el).hidden = !n; $('#n-' + id, el).textContent = n; };
-        box.innerHTML = incoming.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>wants to be friends</small></span><span class="acts"><button class="ib ok" data-acc="${i}" aria-label="Accept @${esc(r.username)}">${ico(I.check)}</button><button class="ib" data-dec="${i}" aria-label="Decline @${esc(r.username)}">${ico(I.close)}</button></span></div>`).join('');
-        sec('r', incoming.length);
-        sbox.innerHTML = outgoing.map((r, i) => `<div class="row req" style="animation-delay:${Math.min(i, 7) * 30}ms"><span></span>${pet(r.avatar)}<span class="nm">@${esc(r.username)}<small>Waiting for a reply · sent ${fmtDate(dateKey(new Date(r.at)), { day: 'numeric', month: 'short' })}</small></span><span class="acts"><button class="ib" data-cx="${i}" aria-label="Cancel request to @${esc(r.username)}">${ico(I.close)}</button></span></div>`).join('');
-        sec('s', outgoing.length);
-        $('#n-f', el).textContent = fl.length;
-        // you and your friends, ranked by total points
-        shown = [S.me, ...fl].sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0));
-        list.innerHTML = fl.length ? shown.map((u, i) => {
-          const mine = u.uid === S.me.uid, tag = mine ? 'div' : 'button';
-          return `<${tag} class="row ${mine ? 'me' : ''}" ${mine ? '' : `type="button" data-f="${i}"`} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}<em class="lvc">Lv ${levelOf(u.totalPoints)}</em><small>${u.streak || 0} day streak · ${(u.solved || 0).toLocaleString()} solved</small></span><span class="val">${(u.totalPoints || 0).toLocaleString()}</span></${tag}>`;
-        }).join('') : `<div class="empty">${pet(1)}<p>No friends yet.<br>Send a request above and start a rivalry.</p></div>`;
-      };
-      // Suggestions while typing: usernames that start with the text, after a short pause.
-      const sug = $('#sug', el), fname = $('#fname', el);
-      let st = 0, sdone = 0;
-      const hide = () => { st++; sug.hidden = true; sug.innerHTML = ''; };
-      fname.addEventListener('input', () => {
-        const q = fname.value.trim().toLowerCase().replace(/^@/, ''), t = ++st;
-        if (!/^[a-z0-9_]{2,16}$/.test(q)) { sug.hidden = true; return; }
-        clearTimeout(sdone);
-        sdone = setTimeout(async () => {
-          let found;
-          try { found = (await S.be.searchUsers(q)).filter((u) => u.uid !== S.me.uid); } catch { return; }
-          if (t !== st) return;
-          const friend = new Set(shown.map((x) => x.uid));
-          sug.innerHTML = found.length ? found.map((u) => `<button type="button" role="option" data-pick="${esc(u.username)}" ${friend.has(u.uid) || outgoing.some((r) => r.uid === u.uid) ? 'disabled' : ''}>${pet(u.avatar)}<span>@${esc(u.username)}<em class="lvc">Lv ${levelOf(u.totalPoints)}</em></span><small>${friend.has(u.uid) ? 'Friend' : incoming.some((r) => r.uid === u.uid) ? 'Accept' : outgoing.some((r) => r.uid === u.uid) ? 'Sent' : 'Send request'}</small></button>`).join('') : '<p class="none">No player with that name</p>';
-          sug.hidden = false;
-        }, 250);
-      });
-      sug.addEventListener('mousedown', (e) => e.preventDefault()); // keep the field focused while tapping a suggestion
-      sug.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (!b || b.disabled) return; fname.value = b.dataset.pick; hide(); $('#addf', el).requestSubmit(); });
-      fname.addEventListener('blur', () => setTimeout(hide, 150));
-      const accept = async (r) => { await S.be.acceptRequest(r.uid); toast(`You and @${r.username} are now friends`); load(); };
-      $('#addf', el).addEventListener('submit', async (e) => {
-        e.preventDefault(); hide();
-        const inp = $('#fname', el), name = inp.value.trim().toLowerCase().replace(/^@/, '');
-        if (!USERNAME_RE.test(name)) return toast('Enter a username: 3 to 16 letters, numbers or _');
-        if (name === S.me.username) return toast('That is you');
-        if (shown.length > MAX_FRIENDS) return toast(`You can have up to ${MAX_FRIENDS} friends`);
-        try {
-          const u = await S.be.findUser(name);
-          if (!u) return toast('No player with that username');
-          if (shown.some((x) => x.uid === u.uid)) return toast(`@${u.username} is already a friend`);
-          inp.value = '';
-          const back = incoming.find((r) => r.uid === u.uid); // they already asked you: that is a yes
-          if (back) return await accept(back);
-          await S.be.sendRequest(u);
-          toast(`Request sent to @${u.username}. They see it when they open Petdoku.`, 4000); load();
-        } catch (err) {
-          if (err.message === 'pending') return toast('You already sent that request');
-          console.error(err); toast('Could not send the request. Try again.');
-        }
-      });
-      box.addEventListener('click', async (e) => {
-        const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
-        if (!a && !d) return;
-        const r = incoming[+(a || d).dataset[a ? 'acc' : 'dec']];
-        try { if (a) await accept(r); else { await S.be.declineRequest(r.uid); load(); } } catch (err) { console.error(err); toast('Could not do that. Try again.'); }
-      });
-      sbox.addEventListener('click', async (e) => {
-        const c = e.target.closest('[data-cx]');
-        if (!c) return;
-        try { await S.be.cancelRequest(outgoing[+c.dataset.cx].uid); toast('Request cancelled'); hide(); load(); } catch (err) { console.error(err); toast('Could not cancel. Try again.'); }
-      });
-      list.addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) compare(shown[+b.dataset.f], load); });
-      load();
-    },
-  };
-}
+// ---------------- compare ----------------
+const H2H_DAYS = 30;
 // Both players' ranked results from the last H2H_DAYS days, matched board by board.
 const GAMES = [['level_easy', 'Easy'], ['level_moderate', 'Moderate'], ['level_hard', 'Hard'], ['time', 'Time']];
 function h2h(a, b, from) {
@@ -673,11 +541,15 @@ function h2h(a, b, from) {
   for (let i = rounds.length - 1; i >= 0 && rounds[i].r; i--) { if (run.len && rounds[i].r !== run.who) break; run = { who: rounds[i].r, len: run.len + 1 }; }
   return { rounds, n, you: count(1), them: count(-1), tie: count(0), run, days, byGame: GAMES.map(([g, l]) => ({ l, you: count(1, g), them: count(-1, g), tie: count(0, g) })), a: side(A, msA), b: side(B, msB) };
 }
-async function compare(f, changed) {
+async function compare(f) {
   const s = sheet(`<h2>Head to head</h2><div id="cmp">${runner('Comparing…')}</div>`);
   const box = $('#cmp', s);
   let mine, theirs;
-  try { [mine, theirs] = await Promise.all([S.be.entriesOf(S.me.uid), S.be.entriesOf(f.uid)]); }
+  try {
+    let prof;
+    [mine, theirs, prof] = await Promise.all([S.be.entriesOf(S.me.uid), S.be.entriesOf(f.uid), S.be.profile(f.uid)]);
+    f = { ...f, ...(prof || {}) }; // current streak, level and points of that player
+  }
   catch (e) { console.error(e); box.innerHTML = '<div class="empty">Could not load the comparison.</div>'; return; }
   if (!s.isConnected) return;
   const r = h2h(mine, theirs, addDays(S.today, 1 - H2H_DAYS)), me = S.me, N = esc(f.username);
@@ -756,8 +628,7 @@ async function compare(f, changed) {
     <h3 class="ch">Points per day</h3>${chart}
     <p class="readout" id="ro">Touch the chart to compare a day.</p>
     <div class="best">${bestLine(r.a, 'Your')}${bestLine(r.b, '@' + N + '\'s')}</div>
-    <p class="sub note">Last ${H2H_DAYS} days, ranked games only. Solve time compares boards you both played.</p>
-    <button class="link" data-rm>Remove friend</button>`;
+    <p class="sub note">Last ${H2H_DAYS} days, ranked games only. Solve time compares boards you both played.</p>`;
   // ---- motion: bars and the tug of war grow in, the score counts up
   const grow = () => $$('[data-w]', box).forEach((i) => { i.style[i.parentElement.classList.contains('tug') ? 'flexGrow' : 'width'] = i.parentElement.classList.contains('tug') ? i.dataset.w : i.dataset.w + '%'; });
   if (calm) grow(); else requestAnimationFrame(() => requestAnimationFrame(grow));
@@ -775,10 +646,6 @@ async function compare(f, changed) {
     ro.innerHTML = `${dShort(r.days[i])}: <b class="a">You ${r.a.ys[i].toLocaleString()}</b> <b class="b">@${N} ${r.b.ys[i].toLocaleString()}</b>`;
   };
   svg.addEventListener('pointermove', probe); svg.addEventListener('pointerdown', probe);
-  $('[data-rm]', box).addEventListener('click', async () => {
-    if (!confirm(`Remove @${f.username} from your friends?`)) return;
-    try { await S.be.removeFriend(f.uid); s.remove(); changed?.(); } catch { toast('Could not remove. Try again.'); }
-  });
 }
 
 // ---------------- profile ----------------

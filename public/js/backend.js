@@ -66,31 +66,7 @@ function localBackend() {
     async board(dayId) { return Object.values(ls.get('purr:entries:' + dayId, {})).map(cleanEntry).sort((a, b) => a.sortKey - b.sortKey).slice(0, 50); },
     async points(uids) { const u = users(); return Object.fromEntries(uids.filter((k) => u[k]).map((k) => [k, u[k].totalPoints || 0])); },
     async findUser(name) { const u = Object.values(users()).find((x) => x.username === name); return u ? cleanUser(u) : null; },
-    async searchUsers(prefix) { return Object.values(users()).filter((u) => u.username.startsWith(prefix)).slice(0, 6).map(cleanUser); },
-    async friends() { const u = users(); return ls.get('purr:friends:' + me, []).filter((k) => u[k]).map((k) => cleanUser(u[k])); },
-    // Requests wait in the receiver's list until they accept or decline; accepting makes the friendship mutual.
-    async requests() { return ls.get('purr:reqs:' + me, []).map((r) => ({ uid: id(r.uid), username: name(r.username), avatar: int(r.avatar, 0, 8) })); },
-    async sendRequest(to) { // `to`: the player being asked (from findUser or searchUsers)
-      const k = 'purr:reqs:' + to.uid, l = ls.get(k, []);
-      if (l.some((r) => r.uid === me)) throw new Error('pending');
-      ls.set(k, [...l, { uid: me, username: users()[me].username, avatar: users()[me].avatar }]);
-      ls.set('purr:sent:' + me, [...ls.get('purr:sent:' + me, []), { uid: to.uid, username: to.username, avatar: to.avatar, at: Date.now() }]);
-    },
-    async sent() { return ls.get('purr:sent:' + me, []).map((r) => ({ uid: id(r.uid), username: name(r.username), avatar: int(r.avatar, 0, 8), at: num(r.at, 0, 1e14) })); },
-    async acceptRequest(from) {
-      for (const [a, b] of [[me, from], [from, me]]) { const k = 'purr:friends:' + a, l = ls.get(k, []); if (!l.includes(b)) ls.set(k, [...l, b]); }
-      ls.set('purr:reqs:' + me, ls.get('purr:reqs:' + me, []).filter((r) => r.uid !== from));
-      ls.set('purr:sent:' + from, ls.get('purr:sent:' + from, []).filter((r) => r.uid !== me));
-    },
-    async declineRequest(from) {
-      ls.set('purr:reqs:' + me, ls.get('purr:reqs:' + me, []).filter((r) => r.uid !== from));
-      ls.set('purr:sent:' + from, ls.get('purr:sent:' + from, []).filter((r) => r.uid !== me));
-    },
-    async cancelRequest(to) {
-      ls.set('purr:reqs:' + to, ls.get('purr:reqs:' + to, []).filter((r) => r.uid !== me));
-      ls.set('purr:sent:' + me, ls.get('purr:sent:' + me, []).filter((r) => r.uid !== to));
-    },
-    async removeFriend(fid) { for (const [a, b] of [[me, fid], [fid, me]]) { const k = 'purr:friends:' + a; ls.set(k, ls.get(k, []).filter((x) => x !== b)); } },
+    async profile(uid) { const u = users()[uid]; return u ? cleanUser(u) : null; },
     async entriesOf(who) {
       const out = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -138,16 +114,6 @@ async function firebaseBackend() {
       (await F.getDocs(q)).docs.forEach((d) => out.push({ ...cleanUser(d.data()), uid: d.id }));
     }
     return out;
-  };
-  // Requests sent before senders kept a copy have none, so the sender's "Requests you sent" list misses them.
-  // The receiver can write that copy (the rules allow it while the request exists). One try per request per device.
-  const BEFORE_COPIES = Date.parse('2026-12-19T00:00:00Z');
-  const backfillSent = (list) => {
-    const k = 'purr:sentfix:' + uid, done = ls.get(k, []);
-    const todo = list.filter((r) => r.at < BEFORE_COPIES && !done.includes(r.uid));
-    if (!todo.length) return;
-    ls.set(k, [...done, ...todo.map((r) => r.uid)].slice(-200));
-    for (const r of todo) F.setDoc(F.doc(db, 'users', r.uid, 'sent', uid), { username: profile.username, avatar: profile.avatar || 0, at: r.at }).catch(() => {});
   };
   const NO_POPUP = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'];
   // Google refuses sign-in inside the in-app browsers of social apps; no popup or redirect gets around that.
@@ -207,63 +173,10 @@ async function firebaseBackend() {
     },
     // totalPoints for a list of players (Firestore 'in' takes 30 ids at a time), to show their level
     async points(uids) { return Object.fromEntries((await profiles(uids)).map((u) => [u.uid, u.totalPoints])); },
-    // Friends: a private list under the player's own document; every profile and result comes back through cleanUser / cleanEntry.
-    async findUser(name) {
-      const n = await F.getDoc(F.doc(db, 'usernames', name));
-      if (!n.exists()) return null;
-      const u = await F.getDoc(F.doc(db, 'users', id(n.data().uid)));
-      return u.exists() ? { ...cleanUser(u.data()), uid: u.id } : null;
-    },
-    // Usernames that start with `prefix` (a document-id range on the public registry), as profiles.
-    async searchUsers(prefix) {
-      const q = F.query(F.collection(db, 'usernames'), F.where(F.documentId(), '>=', prefix), F.where(F.documentId(), '<', prefix + '\uf8ff'), F.limit(6));
-      return profiles((await F.getDocs(q)).docs.map((d) => id(d.data().uid)));
-    },
-    async friends() { return profiles((await F.getDocs(F.collection(db, 'users', uid, 'friends'))).docs.map((d) => d.id)); },
-    // Requests wait in users/{to}/requests/{from} until the receiver accepts (both friend entries are written in one batch) or declines.
-    async requests() {
-      const list = (await F.getDocs(F.collection(db, 'users', uid, 'requests'))).docs.map((d) => ({ uid: d.id, username: name(d.data().username), avatar: int(d.data().avatar, 0, 8), at: num(d.data().at, 0, 1e14) }));
-      backfillSent(list);
-      return list;
-    },
-    async sendRequest(to) { // `to`: the player being asked (from findUser or searchUsers)
-      const ref = F.doc(db, 'users', to.uid, 'requests', uid);
-      if ((await F.getDoc(ref)).exists()) throw new Error('pending');
-      const t = (await F.getDoc(F.doc(db, 'users', to.uid))).data(); // current name and pet: a leaderboard row can carry an older avatar, which the rules would refuse
-      if (!t) throw new Error('missing');
-      const at = Date.now(), b = F.writeBatch(db);
-      b.set(ref, { username: profile.username, avatar: profile.avatar || 0, at });
-      b.set(F.doc(db, 'users', uid, 'sent', to.uid), { username: t.username, avatar: t.avatar, at }); // the sender's own list of who they asked
-      await b.commit();
-    },
-    async sent() {
-      return (await F.getDocs(F.collection(db, 'users', uid, 'sent'))).docs.map((d) => ({ uid: d.id, username: name(d.data().username), avatar: int(d.data().avatar, 0, 8), at: num(d.data().at, 0, 1e14) }));
-    },
-    async acceptRequest(from) {
-      const b = F.writeBatch(db), at = Date.now();
-      b.set(F.doc(db, 'users', uid, 'friends', from), { at });
-      b.set(F.doc(db, 'users', from, 'friends', uid), { at });
-      b.delete(F.doc(db, 'users', uid, 'requests', from));
-      b.delete(F.doc(db, 'users', from, 'sent', uid));
-      await b.commit();
-    },
-    async declineRequest(from) {
-      const b = F.writeBatch(db);
-      b.delete(F.doc(db, 'users', uid, 'requests', from));
-      b.delete(F.doc(db, 'users', from, 'sent', uid));
-      await b.commit();
-    },
-    async cancelRequest(to) {
-      const b = F.writeBatch(db);
-      b.delete(F.doc(db, 'users', to, 'requests', uid));
-      b.delete(F.doc(db, 'users', uid, 'sent', to));
-      await b.commit();
-    },
-    async removeFriend(fid) {
-      const b = F.writeBatch(db);
-      b.delete(F.doc(db, 'users', uid, 'friends', fid));
-      b.delete(F.doc(db, 'users', fid, 'friends', uid));
-      await b.commit();
+    // One player's current profile (streak, level, points) for a comparison.
+    async profile(who) {
+      const d = await F.getDoc(F.doc(db, 'users', id(who)));
+      return d.exists() ? { ...cleanUser(d.data()), uid: d.id } : null;
     },
     async entriesOf(who) {
       const q = F.query(F.collectionGroup(db, 'entries'), F.where('uid', '==', who));

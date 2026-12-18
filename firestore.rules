@@ -62,51 +62,6 @@ service cloud.firestore {
         && (d.bestStreak == old.get('bestStreak', 0) || d.bestStreak == d.streak);
     }
 
-    // Friends are mutual and need the other player's OK.
-    // A request is users/{to}/requests/{from}: sent by `from`, create-only, so one pending request per pair.
-    // `to` reads it and either accepts (the batch below) or deletes it; `from` can also read and cancel it.
-    match /users/{to}/requests/{from} {
-      allow read: if signedIn() && (request.auth.uid == to || request.auth.uid == from);
-      allow create: if signedIn() && request.auth.uid == from && from != to
-        && request.resource.data.keys().hasOnly(['username', 'avatar', 'at'])
-        && request.resource.data.username == get(userPath(from)).data.username
-        && request.resource.data.avatar == get(userPath(from)).data.avatar
-        && request.resource.data.at is number
-        && exists(userPath(to))
-        && !exists(/databases/$(database)/documents/users/$(to)/friends/$(from));
-      allow update: if false;
-      allow delete: if signedIn() && (request.auth.uid == to || request.auth.uid == from);
-    }
-    // The sender's own copy of a pending request, so they can see who they asked: users/{uid}/sent/{to}.
-    // It is created in the same batch as the request itself and removed with it (by either player).
-    match /users/{uid}/sent/{to} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && to != uid
-        && request.resource.data.keys().hasOnly(['username', 'avatar', 'at'])
-        && request.resource.data.username == get(userPath(to)).data.username
-        && request.resource.data.avatar == get(userPath(to)).data.avatar
-        && request.resource.data.at is number
-        // the sender, in the batch that sends the request; or the receiver, filling in the copy for a request
-        // that was sent before copies existed (the data is always the receiver's own name and pet)
-        && ((request.auth.uid == uid && existsAfter(/databases/$(database)/documents/users/$(to)/requests/$(uid)))
-          || (request.auth.uid == to && exists(/databases/$(database)/documents/users/$(to)/requests/$(uid))));
-      allow update: if false;
-      allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == to);
-    }
-    // users/{uid}/friends/{fid}: the owner reads it. Both sides are written in one batch by the player who
-    // accepts: their own entry (needs the pending request) and the sender's entry (needs that same request).
-    // Either side can end the friendship, which removes both entries.
-    match /users/{uid}/friends/{fid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && fid != uid
-        && request.resource.data.keys().hasOnly(['at'])
-        && request.resource.data.at is number
-        && ((request.auth.uid == uid && exists(/databases/$(database)/documents/users/$(uid)/requests/$(fid)))
-          || (request.auth.uid == fid && exists(/databases/$(database)/documents/users/$(fid)/requests/$(uid))));
-      allow update: if false;
-      allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == fid);
-    }
-
     // Daily results: days/{YYYY-MM-DD_<game>}/entries/{uid}, where <game> is level_easy, level_moderate,
     // level_hard or time. One write per player per board. (Plain _level ids are older results, now read-only.)
     // Scores are computed by the player's device, so they cannot be proven here; these checks keep every

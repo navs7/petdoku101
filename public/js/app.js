@@ -201,7 +201,7 @@ function home() {
       ${d || lost ? shareBtn('time', 'Time Attack') : ''}</button>`;
   // the other game: its own page (mystery.html) with its own streak and points
   const mysteryCard = `<a class="mode mystery" href="/mystery${S.be.mode === 'local' ? '?demo' : ''}">
-      <span class="tag">New game · 3 levels</span><h2>Mystery</h2><p>Who took the treats? Read the clues.</p>
+      <span class="tag">New game · 3 levels</span><h2>Mystery</h2><p>Who took the treats?</p>
       <div class="pile">${pet(2)}${pet(4)}${pet(6)}</div><span class="go">Open ${ico(I.fwd, 'width="14" height="14" stroke="currentColor" fill="none" stroke-width="3"')}</span></a>`;
   const days = [...Array(7)].map((_, i) => addDays(t, i - 6));
   return {

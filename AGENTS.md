@@ -121,15 +121,22 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 - **Engine** (`nextStep`): tier 1 (Easy) a pet, row or column has one square left, or "the only pet on"; tier 2 (Moderate) a clue about a
   placed pet, a pet locked in one line, owner's-room steps; tier 3 (Hard) clues between unplaced pets, two pets in two lines, a line only
   one pet can use. `solveAll` is a separate plain search used to check it.
+- **Look** (owner's requirement: must not feel like Petdoku): own colour tokens on `#mystery` in `mystery.css` (they outrank the seasonal ones), a night
+  house on the home screen and one case folder per level (`levelCard`). The lamps animate opacity only and stop under `prefers-reduced-motion`.
 - **Placements are not judged until Submit.** A wrong Submit costs 75 and never says which pet is wrong; the same answer twice costs once.
+  Two pets in one row or column are turned red only after a wrong Submit, until the board changes.
   Hints compare placements with the solution first (charged once per pet and square, `badPaid`), then run the engine on the correct pets and `G.out` (what earlier
   hints ruled out), never on the player's notes; charged once per pet placed.
+- **The owner is always the player's own animal** (`withOwner`, applied in `boardOf`): it swaps with the pet that had that animal. So players
+  see different names on the same board; everything stored goes by pet number. Never put a pet's name in shared text.
+- **Give up** (`askGiveUp`, `reveal`): shows the solution, saves no result. On a ranked day `purr:myst:quit:…` locks the case until the date
+  changes (this browser only); practice can be tried again.
 - **Undo** restores a snapshot of pets, notes and crosses (`change()`), one per action.
 - **Backend**: `createBackend(MYSTERY)`. Results in `mysteryDays/{date_level}/solves/{uid}`, stats in `mysteryStats/{uid}` (numbers and dates
   only; names come from `users`). Petdoku's totals are never touched. The results collection must not be called `entries`: Compare and
   history read every collection with that name.
 - **Limits**: `MAX_WRONG` / `MAX_HINTS` (200) must match `MYSTERY.maxWrong` and `firestore.rules`. `scoreMystery` is mirrored in `validSolve`.
-- **Storage**: `purr:myst:hist:<uid>`, `purr:myst:game:<uid>:<level>:<date>`, `purr:myst:seenHowTo`; demo only: `purr:myst:entries:<dayId>`,
+- **Storage**: `purr:myst:hist:<uid>`, `purr:myst:game:<uid>:<level>:<date>`, `purr:myst:quit:<uid>:<level>:<date>`, `purr:myst:seenHowTo`; demo only: `purr:myst:entries:<dayId>`,
   `purr:myst:stats`.
 - `firebase.json` rewrites `/mystery` before the catch-all; `scripts/serve.js` does the same. The page uses absolute asset paths.
 - Not built: Compare, badges, restoring results older than today on a new device.
@@ -231,7 +238,7 @@ Sign-in is anonymous, so treat every Firestore document written by another playe
   **wrong pets** (never "slips"), **hints**, **lives/hearts**. Internal names (`mistakes`, `mode === 'level'`) are unchanged.
 - No em dashes or decorative copy in UI text; short plain sentences.
 - Every overlay (game, non-home tab, sheet, hint, how-to) registers a layer with `addLayer` so the back
-  gesture closes it instead of leaving the app. Use `sheet()` for bottom sheets; it registers the layer itself. It also handles swipe-down-to-close (touch events: a drag from the handle, or from anywhere while the sheet is scrolled to the top; past 120 px or a quick flick closes, otherwise it springs back).
+  gesture closes it instead of leaving the app. Use `sheet()` for bottom sheets; it registers the layer itself. It ignores taps for its first 400 ms, so a double tap on the button below cannot press a button in the sheet (scripted tests must wait too). It also handles swipe-down-to-close (touch events: a drag from the handle, or from anywhere while the sheet is scrolled to the top; past 120 px or a quick flick closes, otherwise it springs back).
 - Keep `hints.js` and `puzzle.js` free of DOM access so the scripts can import them.
 - The calendar and leaderboards start on 1 November 2026 (`CAL_START`).
 

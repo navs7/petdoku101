@@ -214,7 +214,7 @@ function phrase(p, c) {
     default: return `${DIR[c[0]]} ${petName(p, c[1])}`;
   }
 }
-export const clueText = (p, a) => (p.clues[a][0] === 'owner' ? 'Owner of the treats. Alone with the thief.' : `Was ${phrase(p, p.clues[a])}.`);
+export const clueText = (p, a) => (p.clues[a][0] === 'owner' ? 'Your treats! Alone with the thief.' : `${phrase(p, p.clues[a]).replace(/^./, (c) => c.toUpperCase())}.`);
 export function stepText(p, s) {
   const N = (a) => petName(p, a), sq = (i) => `row ${rowOf(p, i) + 1}, column ${colOf(p, i) + 1}`;
   switch (s.kind) {
@@ -244,6 +244,12 @@ export const MAX_WRONG = 200, MAX_HINTS = 200; // the most a result may report (
 // Boards in mystery.json keep rooms, names, furniture and pets as strings of one character each.
 export const pack = (p) => ({ n: p.n, r: p.rooms.join(''), m: p.names.join(''), o: p.obj.join(''), p: p.pets.join(''), c: p.clues, s: p.sol });
 export const unpack = (e) => ({ n: e.n, rooms: [...e.r].map(Number), names: [...e.m].map(Number), obj: [...e.o], pets: [...e.p].map(Number), clues: e.c, sol: e.s });
+// The board with the player's own animal as the owner of the treats. If another pet had that animal, the two
+// swap. Clues, squares and saved games go by pet number, so only faces and names change.
+export function withOwner(p, animal) {
+  const own = p.n - 1;
+  return { ...p, pets: p.pets.map((x, a) => (a === own ? animal : x === animal ? p.pets[own] : x)) };
+}
 export const thiefOf = (p) => p.sol.findIndex((i, a) => a < p.n - 1 && p.rooms[i] === p.rooms[p.sol[p.n - 1]]);
 
 const speedBonus = (ms) => Math.max(0, Math.round(200 - ms / 3000));

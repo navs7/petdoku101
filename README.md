@@ -46,10 +46,10 @@ Everyone gets the same board each day.
 
 A second daily game at `/mystery`, opened from the card on Petdoku's home screen: **who took the treats?** (Live from 1 January 2027.)
 
-- Every pet was in one square of the house, one per row and column. Tables, shelves, plants and boxes block a square; rugs, cushions and baskets do not. Each pet has one clue. The owner of the treats shared a room with exactly one other pet: the thief.
+- Every pet was in one square of the house, one per row and column. Tables, shelves, plants and boxes block a square; rugs, cushions and baskets do not. Each pet has one clue. The owner of the treats is always your own pet, and shared a room with exactly one other pet: the thief.
 - Three cases a day: **Easy 6×6**, **Moderate 7×7**, **Hard 9×9**, each with its own leaderboard. Boards start on 25 December 2026; past days are practice.
-- Tap a clue to select a pet, tap a square for a note, double tap to place. Double tap a placed pet to take it off. Undo covers every change.
-- Place all pets, then submit. A wrong answer costs 75 points and does not say which pet is wrong. A hint shows the next logical step, or points out a misplaced pet, and costs 75. Base 300 / 550 / 800 plus up to 200 for speed, never below 50.
+- Tap a clue to select a pet, tap a square for a note, double tap to place. Tap a placed pet and then Remove to take it off. Undo covers every change.
+- Place all pets, then submit. A wrong answer costs 75 points and does not say which pet is wrong. A hint shows the next logical step, or points out a misplaced pet, and costs 75. Base 300 / 550 / 800 plus up to 200 for speed, never below 50. Give up shows the answer without points and ends that case for the day.
 - Same username as Petdoku, but its own streak, points and All-time list.
 - Every board has one solution and can be solved by logic. `npm run build:mystery` builds `public/mystery.json`; `npm test` checks all 1,095 boards.
 

@@ -1,7 +1,7 @@
 // Petdoku Mystery, the page at /mystery: screens, board, hints, results, leaderboard.
 // The rules, clue wording and deduction engine are in mystery-rules.js; the drawings in mystery-art.js.
 import { levelFor, dateKey, parseKey, addDays, fmtTime } from './puzzle.js';
-import { pet, mountSprite } from './pets.js';
+import { pet, mountSprite, ANIMALS } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { createBackend, MYSTERY, ls } from './backend.js';
 import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides } from './ui.js';
@@ -21,6 +21,9 @@ const hist = () => ls.get(histKey(), {});
 const recOf = (date, lv) => hist()[date]?.[lv];
 const saveRec = (date, lv, rec) => { const h = hist(); (h[date] ||= {})[lv] = rec; ls.set(histKey(), h); };
 const gameKey = (date, lv) => `purr:myst:game:${S.me.uid}:${lv}:${date}`;
+// Set when the player gives up on a ranked day: { ms }. The next day the case is open again, as practice.
+const quitKey = (date, lv) => `purr:myst:quit:${S.me.uid}:${lv}:${date}`;
+const quitOf = (date, lv) => (date === S.today ? ls.get(quitKey(date, lv)) : null);
 const lvName = (lv) => { const { name, size } = M.MYSTERY_LEVELS[lv]; return `${name} ${size}×${size}`; };
 const many = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
 const SHARE_ICO = ico(I.share, 'width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"');
@@ -29,7 +32,7 @@ const SHARE_ICO = ico(I.share, 'width="20" height="20" stroke="currentColor" fil
 let bank;
 async function boardOf(date, lv) {
   bank ||= fetch('/mystery.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))));
-  try { return M.unpack((await bank)[lv][levelFor(date) - 1]); } catch (e) { bank = null; throw e; }
+  try { return M.withOwner(M.unpack((await bank)[lv][levelFor(date) - 1]), S.me.avatar || 0); } catch (e) { bank = null; throw e; }
 }
 
 // ---------------- results ----------------
@@ -121,26 +124,45 @@ function go(tab) {
 }
 
 // ---------------- home ----------------
+// A level on a day: its result, if solved, and one word for its state.
+const levelState = (date, lv) => { const d = recOf(date, lv); return { d, word: d ? 'Solved' : quitOf(date, lv) ? 'Gave up' : ls.get(gameKey(date, lv)) ? 'Resume' : 'Play' }; };
 const levelRow = (date) => (lv) => {
-  const d = recOf(date, lv), saved = !d && ls.get(gameKey(date, lv));
-  return `<button class="lvl ${lv} ${d ? 'done' : ''}" data-lv="${lv}"><b>${M.MYSTERY_LEVELS[lv].name}</b><span>${lvName(lv).split(' ')[1]} · ${M.MYSTERY_LEVELS[lv].size} pets</span><em>${d ? '★ ' + d.score + ' pts' : saved ? 'Resume' : 'Play · from ' + M.MYSTERY_LEVELS[lv].base + ' pts'}</em></button>`;
+  const { d, word } = levelState(date, lv);
+  return `<button class="lvl ${lv} ${d ? 'done' : ''}" data-lv="${lv}"><b>${M.MYSTERY_LEVELS[lv].name}</b><span>${lvName(lv).split(' ')[1]} · ${M.MYSTERY_LEVELS[lv].size} pets</span><em>${d ? '★ ' + d.score + ' pts' : word === 'Play' ? 'Play · from ' + M.MYSTERY_LEVELS[lv].base + ' pts' : word}</em></button>`;
 };
+// Home: each level is a case folder. Its photos stay dark until the case is solved.
+const LEVEL_CARD = { easy: ['Simple clues. A good warm-up.', [1, 7]], moderate: ['One clue leads to the next.', [3, 4]], hard: ['Nine pets. Think it through.', [6, 5]] };
+const GLASS = '<svg class="glass" viewBox="0 0 64 64" aria-hidden="true"><circle cx="26" cy="26" r="18"/><path d="M40 40l17 17"/></svg>';
+const levelCard = (date) => (lv) => {
+  const { name, size } = M.MYSTERY_LEVELS[lv], { d, word } = levelState(date, lv), [text, pets] = LEVEL_CARD[lv], stamp = d || word === 'Gave up' ? word : '';
+  return `<button class="file ${lv} ${d ? 'done' : ''}" data-lv="${lv}"><span class="ftab">${size}×${size} · ${size} pets</span>
+    <span class="fbody"><span class="photos" aria-hidden="true">${pets.map((k) => `<i>${pet(k)}</i>`).join('')}</span>${stamp ? `<span class="stamp ${d ? '' : 'open'}">${stamp}</span>` : ''}
+      <b class="fname">${name}</b><span class="ftext">${d ? `${'★'.repeat(d.stars)}${'☆'.repeat(3 - d.stars)} in ${fmtTime(d.ms)}` : text}</span>
+      <span class="frow"><span class="fgo">${d ? 'See result' : stamp ? 'See solution' : word}</span>${d ? `<span class="fscore">${d.score} pts</span><span class="cshare" role="button" tabindex="0" data-share-lv="${lv}" aria-label="Share ${name} result">${SHARE_ICO}</span>` : ''}</span></span></button>`;
+};
+// The house at night: a lamp goes on in one window after another and shows who is there.
+const house = () => `<div class="house" aria-hidden="true">${ANIMALS.map((_, i) => i).filter((i) => i !== (S.me.avatar || 0)).slice(0, 5).map((i, k) => `<i style="--k:${[0, 3, 1, 4, 2][k]}">${pet(i)}<em>${pet(i)}</em></i>`).join('')}</div>`;
 function home() {
   const t = S.today, H = hist(), week = [...Array(7)].map((_, i) => addDays(t, i - 6));
   return {
-    html: `<div class="top"><div class="brand">${pet(0)}Petdoku Mystery</div>
+    html: `<div class="night"><div class="top"><div class="brand">${GLASS}Petdoku Mystery</div>
         <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span>
           <button type="button" class="chip chip-ic" id="theme" aria-label="${darkNow() ? 'Switch to light theme' : 'Switch to dark theme'}" title="${darkNow() ? 'Light theme' : 'Dark theme'}">${ico(darkNow() ? I.sun : I.moon)}</button></div></div>
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Case ${levelFor(t)} of 365</small><h1>Who took the treats?</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
-      <p class="sub">Every pet was somewhere in the house. Use the clues to place them all. The thief was alone in a room with the owner of the treats.</p>
-      <div class="pick">${LEVELS.map(levelRow(t)).join('')}</div>
+      <p class="sub">Use the clues to place every pet. The thief was alone in a room with the owner of the treats.</p>
+      ${house()}</div>
+      <div class="files">${LEVELS.map(levelCard(t)).join('')}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${week.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i>${LEVELS.map((lv) => `<em class="l ${H[d]?.[lv] ? 'on' : ''}"></em>`).join('')}</i></div>`).join('')}</div>
       <p class="next">Next cases in <b id="cd">${untilMidnight()}</b></p>
       <p class="links"><button class="link" data-how>How to play</button><a class="link" href="/${DEMO ? '?demo' : ''}">Play Petdoku</a></p>`,
     bind(el) {
       $('#theme', el).addEventListener('click', (e) => toggleTheme(e.currentTarget));
-      el.addEventListener('click', (e) => { const b = e.target.closest('[data-lv]'); if (b) open(t, b.dataset.lv); if (e.target.closest('[data-how]')) howTo(); });
+      const shareLv = (b) => shareSheet(shareText(t, b.dataset.shareLv, recOf(t, b.dataset.shareLv)));
+      el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys
+        const b = e.target.closest('[data-share-lv]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); shareLv(b); }
+      });
+      el.addEventListener('click', (e) => { const sh = e.target.closest('[data-share-lv]'); if (sh) return shareLv(sh); const b = e.target.closest('[data-lv]'); if (b) open(t, b.dataset.lv); if (e.target.closest('[data-how]')) howTo(); });
     },
   };
 }
@@ -249,6 +271,8 @@ async function startGame(date, lv) {
     pos: ok ? sv.pos : p.sol.map(() => null), notes: ok ? sv.notes : blank(), x: ok ? sv.x : [], out: ok ? sv.out : blank(),
     ms: ok ? Math.min(MAX_MS, sv.ms + away) : 0, paused: ok && sv.paused, mistakes: ok ? sv.mistakes : 0, hints: ok ? sv.hints : 0, hintPaid: ok ? sv.hintPaid : -1, badPaid: ok ? sv.badPaid : '', wrong: ok ? sv.wrong : '', sel: ok ? sv.sel : 0,
   };
+  const quit = quitOf(date, lv);
+  if (quit) { G.ms = quit.ms; G.paused = false; render(); drawPause(); return reveal(); }
   render(); drawPause(); persist();
   clearInterval(timer);
   timer = setInterval(() => { tick(); const s = Math.floor(Date.now() / 3000); if (G && !G.done && s !== G.saved) { G.saved = s; persist(); } }, 250);
@@ -263,7 +287,7 @@ function render() {
     <div class="hintmsg" id="hm" hidden></div>
     <div class="cards2" id="cd2"></div>
     <div class="hintbar" id="hb" hidden></div>
-    <div class="tools five" id="tl"></div></main>`;
+    <div class="tools six" id="tl"></div></main>`;
   paint();
   $('.play').addEventListener('click', (e) => {
     const c = e.target.closest('[data-i]'), k = e.target.closest('[data-pet]'), a = e.target.closest('[data-act]');
@@ -279,30 +303,40 @@ function focusOf(a) {
   for (const c of cs) if ('nsew'.includes(c[0]) || c[0] === 'with') if (G.pos[c[1]] != null) set.add(G.pos[c[1]]);
   return { set, room };
 }
-// Pets that share a row or column with another placed pet.
+// Pets that share a row or column with another placed pet. Shown only after a wrong Submit, until the board changes.
 const clashes = () => { const { p, pos } = G; return new Set(pos.flatMap((i, a) => (i != null && pos.some((j, b) => b !== a && j != null && (M.rowOf(p, i) === M.rowOf(p, j) || M.colOf(p, i) === M.colOf(p, j))) ? [a] : []))); };
 function paint() {
-  const { p, pos, notes, x, sel, hv } = G, n = p.n, clash = clashes(), at = new Map(pos.flatMap((i, a) => (i == null ? [] : [[i, a]])));
+  const { p, pos, notes, x, sel, hv } = G, n = p.n, clash = G.wrong === pos.join() ? clashes() : new Set(), at = new Map(pos.flatMap((i, a) => (i == null ? [] : [[i, a]])));
   const rows = new Set([...at.keys()].map((i) => M.rowOf(p, i))), cols = new Set([...at.keys()].map((i) => M.colOf(p, i)));
   const foc = !hv && sel >= 0 ? focusOf(sel) : { set: new Set() }, ruled = new Set(hv ? hv.cells : sel >= 0 && pos[sel] == null ? G.out[sel] : []);
+  const thief = G.gaveUp ? M.thiefOf(p) : -1;
+  // one thick line around each group of outlined squares: a side is drawn only where the group ends
+  const edge = (i) => [['l', i % n > 0, i - 1], ['r', i % n < n - 1, i + 1], ['u', true, i - n], ['d', true, i + n]].map(([k, inside, j]) => (inside && foc.set.has(j) ? '' : `;--${k}:1`)).join('');
   let b = '';
   for (let i = 0; i < n * n; i++) {
     const r = M.rowOf(p, i), c = M.colOf(p, i), who = at.get(i), [tint, pat] = FLOORS[p.names[p.rooms[i]]], can = M.standable(p, i), obj = M.OBJECTS[p.obj[i]]?.name;
     const taken = can && who == null && (rows.has(r) || cols.has(c)), noted = who == null ? notes.flatMap((l, a) => (pos[a] == null && l.includes(i) ? [a] : [])) : [];
-    const cls = ['mc', pat, (r + c) % 2 && 'alt', c < n - 1 && p.rooms[i + 1] !== p.rooms[i] && 'wr', r < n - 1 && p.rooms[i + n] !== p.rooms[i] && 'wb', c === n - 1 && 'er', r === n - 1 && 'eb', taken && 'taken', foc.set.has(i) && 'foc', who != null && clash.has(who) && 'clash', who != null && who === sel && 'mine', i === G.pop && 'pop', hv?.cell === i && 'target', who != null && G.done && 'hop'].filter(Boolean).join(' ');
+    const cls = ['mc', pat, (r + c) % 2 && 'alt', c < n - 1 && p.rooms[i + 1] !== p.rooms[i] && 'wr', r < n - 1 && p.rooms[i + n] !== p.rooms[i] && 'wb', c === n - 1 && 'er', r === n - 1 && 'eb', taken && 'taken', foc.set.has(i) && 'foc', who != null && clash.has(who) && 'clash', who != null && (who === sel || who === thief) && 'mine', i === G.pop && 'pop', hv?.cell === i && 'target', who != null && G.done && !G.gaveUp && 'hop'].filter(Boolean).join(' ');
     const mark = ruled.has(i) && who == null ? '<i class="ro"></i>' : x.includes(i) && who == null ? '<i class="xx"></i>' : '';
-    b += `<button class="${cls}" data-i="${i}" style="--tint:${tint}" aria-label="Row ${r + 1} column ${c + 1}, ${M.roomName(p, p.rooms[i])}${obj ? ', ' + obj : ''}${who != null ? ', ' + M.petName(p, who) : ''}${can ? '' : ', blocked'}${mark ? ', crossed out' : ''}${noted.length ? ', notes ' + noted.map((a) => M.petName(p, a)).join(' ') : ''}">${furniture(p, i)}${who != null ? pet(p.pets[who]) : hv?.cell === i && hv.pet != null ? pet(p.pets[hv.pet], 'ghost') : mark}${!mark && noted.length ? `<span class="nt">${noted.map((a) => `<u class="${a === sel ? 'on' : ''}">${M.petName(p, a)[0]}</u>`).join('')}</span>` : ''}</button>`;
+    b += `<button class="${cls}" data-i="${i}" style="--tint:${tint}${foc.set.has(i) ? edge(i) : ''}" aria-label="Row ${r + 1} column ${c + 1}, ${M.roomName(p, p.rooms[i])}${obj ? ', ' + obj : ''}${who != null ? ', ' + M.petName(p, who) : ''}${can ? '' : ', blocked'}${mark ? ', crossed out' : ''}${noted.length ? ', notes ' + noted.map((a) => M.petName(p, a)).join(' ') : ''}">${furniture(p, i)}${who != null ? pet(p.pets[who]) : hv?.cell === i && hv.pet != null ? pet(p.pets[hv.pet], 'ghost') : mark}${!mark && noted.length ? `<span class="nt">${noted.map((a) => `<u class="${a === sel ? 'on' : ''}">${M.petName(p, a)[0]}</u>`).join('')}</span>` : ''}</button>`;
   }
   const names = p.names.map((_, k) => { const i = labelCell(p, k); return `<span class="rn ${foc.room === k ? 'on' : ''}" style="left:${(M.colOf(p, i) / n) * 100}%;top:${(M.rowOf(p, i) / n) * 100}%">${M.roomName(p, k)}</span>`; }).join('');
+  $('#bd').classList.remove('no'); // or the redrawn pets would wobble again (see submit)
   $('#bd').innerHTML = b + names; G.pop = -1;
   const top = $('#cd2').scrollTop;
-  $('#cd2').innerHTML = p.clues.map((c, a) => `<button class="clue ${a === sel ? 'sel' : ''} ${pos[a] != null ? 'in' : ''} ${clash.has(a) ? 'clash' : ''} ${c[0] === 'owner' ? 'own' : ''}" data-pet="${a}" aria-pressed="${a === sel}">${pet(p.pets[a])}<span><b>${M.petName(p, a)}${pos[a] != null ? ' ✓' : ''}</b>${M.clueText(p, a)}</span></button>`).join('');
+  $('#cd2').innerHTML = p.clues.map((c, a) => `<button class="clue ${a === sel ? 'sel' : ''} ${pos[a] != null ? 'in' : ''} ${clash.has(a) ? 'clash' : ''} ${c[0] === 'owner' ? 'own' : ''}" data-pet="${a}" aria-pressed="${a === sel}"><span class="who">${pet(p.pets[a])}<b>${M.petName(p, a)}</b><u aria-hidden="true">${pos[a] != null ? '✓' : M.petName(p, a)[0]}</u></span>${M.clueText(p, a)}</button>`).join('');
   $('#cd2').scrollTop = top;
-  const left = pos.filter((i) => i == null).length;
-  $('#tl').innerHTML = `<button class="tool ${G.xm ? 'on' : ''}" data-act="cross" aria-pressed="${G.xm}">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}Cross</button>
+  if (G.gaveUp) {
+    $('#tl').innerHTML = `<p class="gaveup"><b>${M.petName(p, thief)} took the treats.</b> This is the answer. ${G.practice ? 'You can try again.' : 'No points today. Tomorrow you can practise this case from the calendar.'}</p>
+      ${G.practice ? '<button class="btn ghost half" data-act="again">Try again</button>' : ''}<button class="btn ${G.practice ? 'half' : 'submit'}" data-act="back">Done</button>`;
+    return;
+  }
+  const left = pos.filter((i) => i == null).length, count = `${n - left} of ${n} placed`, own = sel >= 0 && pos[sel] != null;
+  $('#tl').innerHTML = `${own ? `<button class="tool take" data-act="remove" aria-label="Remove ${M.petName(p, sel)} from the board">${pet(p.pets[sel])}Remove</button>` : `<button class="tool ${G.xm ? 'on' : ''}" data-act="cross" aria-pressed="${G.xm}">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}Cross</button>`}
     <button class="tool" data-act="undo">${ico(I.undo)}Undo</button><button class="tool" data-act="clear">${ico(I.eraser)}Clear</button>
     <button class="tool" data-act="hint">${ico(I.bulb)}Hint${G.hints ? `<b>${G.hints}</b>` : ''}</button><button class="tool" data-act="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17.5v.1"/></svg>Rules</button>
-    <button class="btn submit" data-act="submit" ${left || clash.size ? 'disabled' : ''}>${clash.size ? 'Two pets share a row or column' : left ? `Place ${many(left, 'more pet')}` : 'Submit'}</button>`;
+    <button class="tool" data-act="giveup">${ico('<path d="M5 21V4h12l-2 4 2 4H5"/>')}Give up</button>
+    <button class="btn submit" data-act="submit" ${left ? 'disabled' : ''}>${left ? `${count} · ${left} left` : 'Submit'}</button>`;
 }
 function pick(a) {
   if (!G || G.paused || G.done || G.hv) return;
@@ -321,6 +355,7 @@ function act(a) {
   if (!G) return;
   if (G.hv) { if (a === 'hv-apply') endHint(true); else if (a === 'hv-close') endHint(false); else if (a === 'back') quitGame(); else if (a === 'pause') { endHint(false); setPaused(true); } return; }
   if (a === 'back') return quitGame();
+  if (a === 'again') return startGame(G.date, G.lv);
   if (a === 'pause') return setPaused(!G.paused);
   if (a === 'resume') return setPaused(false);
   if (a === 'help') { setPaused(true); return howTo(); }
@@ -328,6 +363,8 @@ function act(a) {
   if (a === 'cross') { G.xm = !G.xm; G.lt = null; paint(); }
   else if (a === 'undo') { const u = G.undo.pop(); if (!u) return toast('Nothing to undo'); Object.assign(G, JSON.parse(u)); G.lt = null; paint(); persist(); }
   else if (a === 'clear') { if (!G.x.length && !G.pos.some((i) => i != null) && !G.notes.some((l) => l.length)) return toast('The board is already clear'); if (confirm('Clear all pets, notes and crosses?')) change(() => { G.pos = G.pos.map(() => null); G.notes = G.notes.map(() => []); G.x = []; }); }
+  else if (a === 'remove') { if (G.pos[G.sel] != null) change(() => { G.pos[G.sel] = null; }); }
+  else if (a === 'giveup') askGiveUp();
   else if (a === 'hint') hint();
   else if (a === 'submit') submit();
 }
@@ -351,6 +388,7 @@ function tap(i) {
   }
   const noted = G.pos[sel] == null; // a pet already on the board moves on a double tap, but takes no notes
   G.lt = { i, t: now, noted };
+  if (!noted) { const lt = G.lt; setTimeout(() => { if (G?.lt === lt) toast(`Double tap to move ${M.petName(p, sel)} here, or tap Remove`); }, DOUBLE_MS); }
   if (noted) change(() => { G.notes[sel] = flip(G.notes[sel], i); G.x = G.x.filter((k) => k !== i); });
 }
 
@@ -394,13 +432,13 @@ function endHint(apply) {
 // ---- submit ----
 async function submit() {
   const { p, pos, date, lv } = G;
-  if (pos.some((i) => i == null) || clashes().size) return;
+  if (pos.some((i) => i == null)) return;
   if (pos.join() !== p.sol.join()) {
     const again = G.wrong === pos.join(); G.wrong = pos.join(); // the same answer twice costs once
     if (!again) G.mistakes = Math.min(M.MAX_WRONG, G.mistakes + 1);
-    persist(); buzz(60);
-    $('#bd').classList.remove('no'); void $('#bd').offsetWidth; $('#bd').classList.add('no');
-    return toast(again ? 'Same answer as before. Something is still wrong.' : `Not quite. At least one pet is in the wrong place. −${COST} pts`, 3500);
+    persist(); paint(); buzz(60);
+    void $('#bd').offsetWidth; $('#bd').classList.add('no');
+    return notQuite(again);
   }
   tick(); G.done = true; clearInterval(timer); G.sel = -1; paint(); buzz([20, 40, 20]);
   $('#bd').insertAdjacentHTML('afterend', '<div class="solved-tag" role="status">Case closed!</div>'); celebrate();
@@ -413,6 +451,36 @@ async function submit() {
     await Promise.race([sending, new Promise((ok) => setTimeout(ok, 5000))]);
   }
   setTimeout(() => { if (G !== solved && inGame()) return; $('.solved-tag')?.remove(); resultSheet(date, lv, rec, false, p); }, Math.max(0, 1600 - (performance.now() - t0)));
+}
+
+// Every pet wobbles, not only the wrong ones: which pet is wrong is never given away for free.
+function notQuite(again) {
+  const { p, mistakes } = G, clash = clashes().size;
+  const s = sheet(`<div class="nope"><div class="nopets" aria-hidden="true">${p.pets.slice(0, -1).map((x, k) => `<i style="--k:${k}">${pet(x)}</i>`).join('')}</div>
+    <div class="nome">${pet(p.pets[p.n - 1])}${again ? '' : `<em>−${COST}</em>`}</div>
+    <h2>${again ? 'Same answer as before' : ['The thief got away!', 'Still not right!', 'Not this time!'][(mistakes - 1) % 3]}</h2>
+    <p class="sub">${again ? 'Nothing has changed since your last try, so it costs nothing.' : clash ? 'Some pets share a row or column. They are marked red.' : 'At least one pet is in the wrong place.'} ${many(mistakes, 'wrong answer')} so far.</p>
+    <div class="acts"><button class="btn" data-close>Keep looking</button><button class="btn ghost" data-hint>Show me a wrong pet · −${COST} pts</button></div></div>`);
+  s.addEventListener('click', (e) => { if (e.target.closest('[data-hint]')) { s.remove(); hint(); } });
+}
+
+// ---- give up ----
+function askGiveUp() {
+  const s = sheet(`<h2>Give up this case?</h2><p class="sub">${G.practice ? 'You will see the answer. This is practice, so you can try again after that.' : 'You will see the answer. You get no points for this case and cannot rank in it today.'}</p>
+    <div class="acts"><button class="btn" data-close>Keep playing</button><button class="btn ghost danger" data-yes>Give up</button></div>`);
+  s.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-yes]') || !G || G.done) return;
+    s.remove(); tick();
+    if (!G.practice) ls.set(quitKey(G.date, G.lv), { ms: G.ms });
+    localStorage.removeItem(gameKey(G.date, G.lv));
+    reveal();
+  });
+}
+// Ends the game with the solution on the board. Nothing is saved as a result or sent.
+function reveal() {
+  clearInterval(timer);
+  Object.assign(G, { done: true, gaveUp: true, pos: [...G.p.sol], notes: G.p.sol.map(() => []), x: [], sel: -1, xm: false });
+  $('#pb').remove(); paint();
 }
 
 // ---------------- result + share ----------------
@@ -439,7 +507,7 @@ async function resultSheet(date, lv, d, fromHome, p) {
 // Never names the thief: friends play the same case.
 function shareText(date, lv, d) {
   return [`🔍 Petdoku Mystery #${d.level} · ${fmtDate(date)}`, lvName(lv) + (d.practice ? ' · practice' : ''), '', `${'⭐'.repeat(d.stars)}${'☆'.repeat(3 - d.stars)}  ${d.score} pts`,
-    `⏱️ ${fmtTime(d.ms)}   ${d.mistakes ? '❌ ' + many(d.mistakes, 'wrong answer') : '✅ First try'}   💡 ${d.hints ? many(d.hints, 'hint') : 'No hints'}`, '', 'Can you catch the treat thief?', location.origin + '/mystery'].join('\n');
+    `⏱️ ${fmtTime(d.ms)}   ${d.mistakes ? '❌ ' + many(d.mistakes, 'wrong answer') : '✅ First try'}   💡 ${d.hints ? many(d.hints, 'hint') : 'No hints'}`, '', 'Can you catch the treat thief?', location.origin + '/mystery' + (DEMO ? '?demo' : '')].join('\n');
 }
 
 // ---------------- how to play ----------------
@@ -455,9 +523,9 @@ const HOW = [
   { t: 'Someone took the treats', p: 'Every pet was somewhere in the house. Work out where each one was, and you will know who did it.', art: () => mini(['aab', 'aab', 'abb'], { obj: { 2: 'P', 3: 'T' }, pets: { 1: 2, 5: 0, 6: 4 } }) },
   { t: 'One pet per row and column', p: 'No two pets share a row or a column. Pets cannot stand on a table, shelf, plant or box. Rugs, cushions and baskets are fine.', art: () => mini(['aaaa', 'aaaa', 'aaaa', 'aaaa'], { obj: { 0: 'S', 11: 'P', 14: 'R' }, pets: { 5: 0 }, x: [1, 4, 6, 7, 9, 13] }) },
   { t: 'Read the clues', p: '<b>Beside</b> means left, right, above or below, in the same room. A wall in between does not count. <b>North</b> is any row higher up, <b>west</b> any column to the left. A <b>corner</b> is where two walls of a room meet.', art: () => mini(['aab', 'aab', 'aab'], { obj: { 4: 'P' }, ok: [1, 3, 7], x: [5] }) },
-  { t: 'Find the thief', p: 'One pet owns the treats. Exactly one other pet was in the same room as the owner. That pet is the thief.', art: () => mini(['aabb', 'aabb', 'aabb', 'aabb'], { obj: { 2: 'K' }, pets: { 1: 2, 4: 3, 11: 5, 14: 8 }, ok: [4] }) },
-  { t: 'Tap to play', p: 'Tap a pet’s clue to select it. Tap a square for a note, <b>double tap</b> to place the pet. Double tap a placed pet to take it off. Cross marks squares you have ruled out. Nothing is final until you submit.', art: () => mini(['aaa', 'aaa', 'aaa'], { obj: { 8: 'R' }, pets: { 4: 0 }, x: [1, 3, 5, 7] }) },
-  { t: 'Submit your answer', p: `Place every pet, then submit. A wrong answer costs ${COST} points and does not say which pet is wrong. A hint explains the next step and also costs ${COST}. Faster solves earn up to 200 extra. The clock runs until you pause it.`, art: () => pet(0) },
+  { t: 'Find the thief', p: 'The treats were yours: your own pet is always the owner. Exactly one other pet was in the same room. That pet is the thief.', art: () => mini(['aabb', 'aabb', 'aabb', 'aabb'], { obj: { 2: 'K' }, pets: { 1: 2, 4: 3, 11: 5, 14: 8 }, ok: [4] }) },
+  { t: 'Tap to play', p: 'Tap a pet’s clue to select it. Tap a square for a note, <b>double tap</b> to place the pet. To take a placed pet off, tap it and then <b>Remove</b>. Cross marks squares you have ruled out. Nothing is final until you submit.', art: () => mini(['aaa', 'aaa', 'aaa'], { obj: { 8: 'R' }, pets: { 4: 0 }, x: [1, 3, 5, 7] }) },
+  { t: 'Submit your answer', p: `Place every pet, then submit. Mistakes are not marked before that. A wrong answer costs ${COST} points and does not say which pet is wrong. A hint explains the next step and also costs ${COST}. Faster solves earn up to 200 extra. Stuck? <b>Give up</b> shows the answer, without points. The clock runs until you pause it.`, art: () => pet(0) },
 ];
 const howTo = () => slides(HOW, 'purr:myst:seenHowTo');
 

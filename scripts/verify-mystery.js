@@ -30,8 +30,10 @@ function check(level, e) {
     for (const i of seen) for (const j of cells) if (Math.abs(M.rowOf(p, i) - M.rowOf(p, j)) + Math.abs(M.colOf(p, i) - M.colOf(p, j)) === 1) seen.add(j);
     return seen.size === cells.length;
   });
+  // the player's animal is always the owner: still one of each animal, and nobody else changes
+  const own9 = [...Array(9).keys()].every((x) => { const q = M.withOwner(p, x).pets; return q[own] === x && size(q) === n && q.filter((y, a) => y !== p.pets[a]).length <= 2; });
   return {
-    size: n === M.MYSTERY_LEVELS[level].size && p.rooms.length === N && p.obj.length === N && sol.length === n && clues.length === n && size(p.pets) === n && size(p.names) === p.names.length,
+    owner: own9, size: n === M.MYSTERY_LEVELS[level].size && p.rooms.length === N && p.obj.length === N && sol.length === n && clues.length === n && size(p.pets) === n && size(p.names) === p.names.length,
     rooms: connected, legal: sol.every((i) => M.standable(p, i)) && size(sol.map((i) => M.rowOf(p, i))) === n && size(sol.map((i) => M.colOf(p, i))) === n,
     clues: sol.every((_, a) => M.holds(p, a, sol)) && clues[own][0] === 'owner', fair: !clues.some((c) => M.parts(c).some((x) => x[0] === 'with' && x[1] === own)),
     unique: found.length === 1 && found[0].join() === sol.join(), logic: g.solved && g.pos.join() === sol.join() && sound, band: M.MYSTERY_BANDS[level](g), hints: hintsFinish(p, `${level}-${e.s}`),

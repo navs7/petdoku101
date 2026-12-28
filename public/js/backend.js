@@ -9,6 +9,13 @@ const ls = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } },
 };
 
+// Where each game keeps its results. Petdoku's stats live in the player's profile; mystery has its own stats
+// document, so neither game changes the other's streak or points. The mystery results must not be in a
+// collection called "entries": Compare and history read every collection of that name.
+export const PETDOKU = { days: 'days', results: 'entries', stats: null, maxWrong: 3, demo: 'purr:entries:' };
+export const MYSTERY = { days: 'mysteryDays', results: 'solves', stats: 'mysteryStats', maxWrong: 200, demo: 'purr:myst:entries:' };
+const NO_STATS = { streak: 0, bestStreak: 0, totalPoints: 0, solved: 0, lastDate: null };
+
 function nextStats(profile, entry) {
   const today = entry.date; // the puzzle's day, which can be before the day it is sent
   const totals = { totalPoints: (profile.totalPoints || 0) + entry.score, solved: (profile.solved || 0) + 1 };
@@ -29,10 +36,10 @@ const num = (v, lo, hi, d = 0) => { const n = Number(v); return Number.isFinite(
 const int = (v, lo, hi, d = 0) => Math.round(num(v, lo, hi, d));
 const name = (v) => (typeof v === 'string' && /^[a-z0-9_]{3,16}$/.test(v) ? v : 'player');
 const id = (v) => (typeof v === 'string' ? v.slice(0, 128) : '');
-export const cleanEntry = (e = {}) => ({
+export const cleanEntry = (e = {}, maxWrong = PETDOKU.maxWrong) => ({
   uid: id(e.uid), username: name(e.username), avatar: int(e.avatar, 0, 8),
   score: int(e.score, 0, 1000), sortKey: num(e.sortKey, 0, 1e13), adj: num(e.adj, 0, 1e9), ms: int(e.ms, 0, 1e9),
-  mistakes: int(e.mistakes, 0, 3), hints: int(e.hints, 0, 999), stars: int(e.stars, 1, 3, 1),
+  mistakes: int(e.mistakes, 0, maxWrong), hints: int(e.hints, 0, 999), stars: int(e.stars, 1, 3, 1),
   ...(['easy', 'moderate', 'hard'].includes(e.diff) ? { diff: e.diff } : {}),
 });
 export const cleanUser = (u = {}) => ({
@@ -41,12 +48,14 @@ export const cleanUser = (u = {}) => ({
 });
 
 // ---------------- Local demo ----------------
-function localBackend() {
-  const users = () => ls.get('purr:users', {});
+function localBackend(game) {
+  const users = () => ls.get('purr:users', {}), clean = (e) => cleanEntry(e, game.maxWrong);
+  const own = () => (game.stats ? ls.get('purr:myst:stats', {}) : {}); // mystery stats by player
+  const withStats = (u) => (u && game.stats ? { ...u, ...NO_STATS, ...own()[u.uid] } : u);
   let me = null;
   return {
     mode: 'local',
-    async init() { me = ls.get('purr:me'); return me ? users()[me] || null : null; },
+    async init() { me = ls.get('purr:me'); return me ? withStats(users()[me]) || null : null; },
     async usernameAvailable(name) { return !Object.values(users()).some((u) => u.username === name); },
     async createProfile(username, avatar) {
       if (!(await this.usernameAvailable(username))) throw new Error('taken');
@@ -55,28 +64,30 @@ function localBackend() {
       const u = users(); u[uid] = p; ls.set('purr:users', u); ls.set('purr:me', uid); me = uid;
       return p;
     },
-    async setAvatar(avatar) { const u = users(); u[me].avatar = avatar; ls.set('purr:users', u); return u[me]; },
+    async setAvatar(avatar) { const u = users(); u[me].avatar = avatar; ls.set('purr:users', u); return withStats(u[me]); },
     async submit(dayId, entry) {
-      const key = 'purr:entries:' + dayId; const all = ls.get(key, {});
+      const key = game.demo + dayId; const all = ls.get(key, {});
       if (all[me]) throw new Error('already');
       all[me] = { ...entry, uid: me, username: users()[me].username }; ls.set(key, all);
+      if (game.stats) { const st = own(); st[me] = nextStats(st[me] || {}, entry); ls.set('purr:myst:stats', st); return withStats(users()[me]); }
       const u = users(); u[me] = { ...u[me], ...nextStats(u[me], entry) }; ls.set('purr:users', u);
       return u[me];
     },
-    async board(dayId) { return Object.values(ls.get('purr:entries:' + dayId, {})).map(cleanEntry).sort((a, b) => a.sortKey - b.sortKey).slice(0, 50); },
+    async board(dayId) { return Object.values(ls.get(game.demo + dayId, {})).map(clean).sort((a, b) => a.sortKey - b.sortKey).slice(0, 50); },
     async points(uids) { const u = users(); return Object.fromEntries(uids.filter((k) => u[k]).map((k) => [k, u[k].totalPoints || 0])); },
+    async mine(dayIds) { return dayIds.flatMap((d) => { const e = ls.get(game.demo + d, {})[me]; return e ? [[d, clean(e)]] : []; }); },
     async profile(uid) { const u = users()[uid]; return u ? cleanUser(u) : null; },
     async entriesOf(who, from = '') {
       const out = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (!k.startsWith('purr:entries:')) continue;
-        const e = ls.get(k, {})[who], dayId = k.slice(13);
-        if (e && dayId.slice(0, 10) >= from) out.push({ date: dayId.slice(0, 10), game: dayId.slice(11), ...cleanEntry(e) });
+        if (!k.startsWith(game.demo)) continue;
+        const e = ls.get(k, {})[who], dayId = k.slice(game.demo.length);
+        if (e && dayId.slice(0, 10) >= from) out.push({ date: dayId.slice(0, 10), game: dayId.slice(11), ...clean(e) });
       }
       return out;
     },
-    async season() { return Object.values(users()).map(cleanUser).sort((a, b) => b.totalPoints - a.totalPoints).slice(0, 50); },
+    async season() { return Object.values(users()).filter((u) => !game.stats || own()[u.uid]).map((u) => cleanUser(withStats(u))).sort((a, b) => b.totalPoints - a.totalPoints).slice(0, 50); },
     async signOut() { ls.set('purr:me', null); me = null; },
   };
 }
@@ -95,7 +106,7 @@ async function startAppCheck(app) {
   } catch (e) { console.warn('App Check could not start', e); }
 }
 
-async function firebaseBackend() {
+async function firebaseBackend(game) {
   const [{ initializeApp }, A, F] = await Promise.all([
     import(`${FB}/firebase-app.js`), import(`${FB}/firebase-auth.js`), import(`${FB}/firebase-firestore.js`),
   ]);
@@ -105,6 +116,12 @@ async function firebaseBackend() {
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
   let uid = null, profile = null;
+  const clean = (e) => cleanEntry(e, game.maxWrong);
+  // The signed-in player's profile, with this game's own stats over it where it has them.
+  const loadPlayer = async () => {
+    const [u, st] = await Promise.all([F.getDoc(F.doc(db, 'users', uid)), game.stats && F.getDoc(F.doc(db, game.stats, uid))]);
+    return u.exists() ? { ...u.data(), ...(game.stats ? { ...NO_STATS, ...st.data() } : {}) } : null;
+  };
   // Profiles for a list of players (Firestore 'in' takes 30 ids at a time).
   const profiles = async (uids) => {
     const out = [], ids = [...new Set(uids)].filter(Boolean);
@@ -137,11 +154,11 @@ async function firebaseBackend() {
         });
       });
       // A missing Firestore database makes reads hang, so fail loudly instead of spinning forever.
-      const snap = await Promise.race([
-        F.getDoc(F.doc(db, 'users', uid)),
+      profile = await Promise.race([
+        loadPlayer(),
         new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('Firestore not reachable'), { code: 'petdoku/firestore-unavailable' })), 10000)),
       ]);
-      return (profile = snap.exists() ? snap.data() : null);
+      return profile;
     },
     async usernameAvailable(name) { return !(await F.getDoc(F.doc(db, 'usernames', name))).exists(); },
     async createProfile(username, avatar) {
@@ -156,19 +173,25 @@ async function firebaseBackend() {
     // A transaction reads the profile from the server, so stats cannot be stale after a solve in another
     // tab or device. It fails (does not queue) when offline, and the app sends the result again later.
     async submit(dayId, entry) {
-      const userRef = F.doc(db, 'users', uid), entryRef = F.doc(db, 'days', dayId, 'entries', uid);
+      const userRef = F.doc(db, 'users', uid), entryRef = F.doc(db, game.days, dayId, game.results, uid);
       return (profile = await F.runTransaction(db, async (tx) => {
         const me = (await tx.get(userRef)).data();
         if ((await tx.get(entryRef)).exists()) throw new Error('already');
-        const stats = { ...nextStats(me, entry), lastGame: dayId }; // lastGame lets the rules tie these stats to the new entry
+        const statsRef = game.stats && F.doc(db, game.stats, uid), before = statsRef ? (await tx.get(statsRef)).data() || {} : me;
+        const stats = { ...nextStats(before, entry), lastGame: dayId }; // lastGame lets the rules tie these stats to the new entry
         tx.set(entryRef, { ...entry, uid, username: me.username });
-        tx.update(userRef, stats);
+        if (statsRef) tx.set(statsRef, stats); else tx.update(userRef, stats); // set: the first mystery result creates its stats
         return { ...me, ...stats };
       }));
     },
     async board(dayId) {
-      const q = F.query(F.collection(db, 'days', dayId, 'entries'), F.orderBy('sortKey'), F.limit(50));
-      return (await F.getDocs(q)).docs.map((d) => cleanEntry(d.data()));
+      const q = F.query(F.collection(db, game.days, dayId, game.results), F.orderBy('sortKey'), F.limit(50));
+      return (await F.getDocs(q)).docs.map((d) => clean(d.data()));
+    },
+    // Own results on the given boards, read by id: [[dayId, result]]
+    async mine(dayIds) {
+      const docs = await Promise.all(dayIds.map((d) => F.getDoc(F.doc(db, game.days, d, game.results, uid))));
+      return docs.flatMap((s, i) => (s.exists() ? [[dayIds[i], clean(s.data())]] : []));
     },
     // totalPoints for a list of players (Firestore 'in' takes 30 ids at a time), to show their level
     async points(uids) { return Object.fromEntries((await profiles(uids)).map((u) => [u.uid, u.totalPoints])); },
@@ -187,8 +210,10 @@ async function firebaseBackend() {
       catch (e) { if (e.code !== 'failed-precondition') throw e; return (await get(F.query(...base))).filter((x) => x.date >= from); }
     },
     async season() {
-      const q = F.query(F.collection(db, 'users'), F.orderBy('totalPoints', 'desc'), F.limit(50));
-      return (await F.getDocs(q)).docs.map((d) => cleanUser(d.data()));
+      const q = F.query(F.collection(db, game.stats || 'users'), F.orderBy('totalPoints', 'desc'), F.limit(50)), { docs } = await F.getDocs(q);
+      if (!game.stats) return docs.map((d) => cleanUser(d.data()));
+      const who = new Map((await profiles(docs.map((d) => d.id))).map((u) => [u.uid, u])); // the stats hold no names
+      return docs.filter((d) => who.has(d.id)).map((d) => { const { uid: k, username, avatar } = who.get(d.id); return cleanUser({ ...d.data(), uid: k, username, avatar }); });
     },
     async signOut() { await A.signOut(auth); },
     // Google sign-up: link keeps the uid (and so the profile); signIn returns to an existing player on a fresh browser.
@@ -211,8 +236,7 @@ async function firebaseBackend() {
         throw e;
       }
       uid = r.user.uid;
-      const snap = await F.getDoc(F.doc(db, 'users', uid));
-      return (profile = snap.exists() ? snap.data() : null);
+      return (profile = await loadPlayer());
     },
     // Own ranked results as local history records: [{ date, game, rec }]
     async history() {
@@ -225,8 +249,8 @@ async function firebaseBackend() {
   };
 }
 
-export async function createBackend() {
-  if (!isConfigured || new URLSearchParams(location.search).has('demo')) return localBackend(); // ?demo forces offline mode
-  try { return await firebaseBackend(); } catch (e) { console.warn('Firebase unavailable, using local demo', e); return localBackend(); }
+export async function createBackend(game = PETDOKU) {
+  if (!isConfigured || new URLSearchParams(location.search).has('demo')) return localBackend(game); // ?demo forces offline mode
+  try { return await firebaseBackend(game); } catch (e) { console.warn('Firebase unavailable, using local demo', e); return localBackend(game); }
 }
 export { ls };

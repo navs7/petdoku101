@@ -74,6 +74,78 @@ service cloud.firestore {
         && validEntry(dayId, uid);
       allow update, delete: if false;
     }
+    // ---- Petdoku Mystery ----
+    // Same idea as above, kept apart from Petdoku: mysteryDays/{YYYY-MM-DD_<level>}/solves/{uid} holds one
+    // result per player per board, and mysteryStats/{uid} that player's mystery streak and points.
+    match /mysteryDays/{dayId}/solves/{uid} {
+      allow read: if true;
+      allow create: if signedIn() && request.auth.uid == uid
+        && dayId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_(easy|moderate|hard)$')
+        && nearToday(dayId)
+        && validSolve(dayId, uid);
+      allow update, delete: if false;
+    }
+    match /mysteryStats/{uid} {
+      allow read: if true;
+      allow create: if signedIn() && request.auth.uid == uid && exists(userPath(uid)) && firstMysteryStats(uid);
+      allow update: if signedIn() && request.auth.uid == uid && nextMysteryStats(uid);
+      allow delete: if false;
+    }
+    function solvePath(dayId, uid) { return /databases/$(database)/documents/mysteryDays/$(dayId)/solves/$(uid); }
+    // Both forms need a result created in this same batch, named by lastGame, and may add only its score.
+    function mysteryStatsShape(d, uid) {
+      return d.keys().hasOnly(['streak', 'bestStreak', 'lastDate', 'totalPoints', 'solved', 'lastGame'])
+        && d.keys().hasAll(['streak', 'bestStreak', 'lastDate', 'totalPoints', 'solved', 'lastGame'])
+        && d.lastGame is string
+        && !exists(solvePath(d.lastGame, uid)) && existsAfter(solvePath(d.lastGame, uid));
+    }
+    function firstMysteryStats(uid) {
+      let d = request.resource.data;
+      return mysteryStatsShape(d, uid)
+        && d.lastDate == d.lastGame[0:10]
+        && d.solved == 1 && d.streak == 1 && d.bestStreak == 1
+        && d.totalPoints == getAfter(solvePath(d.lastGame, uid)).data.score;
+    }
+    function nextMysteryStats(uid) {
+      let d = request.resource.data;
+      let old = resource.data;
+      return mysteryStatsShape(d, uid)
+        && (d.lastDate == d.lastGame[0:10]
+          || (d.lastDate == old.lastDate && d.lastDate > d.lastGame[0:10] && d.streak == old.streak))
+        && d.solved == old.solved + 1
+        && d.totalPoints == old.totalPoints + getAfter(solvePath(d.lastGame, uid)).data.score
+        && d.streak is int && d.streak >= 1 && d.streak <= old.streak + 1
+        && d.bestStreak is int && d.bestStreak >= old.bestStreak
+        && (d.bestStreak == old.bestStreak || d.bestStreak == d.streak);
+    }
+    // score = base + speed bonus (200 minus one point per 3 s, never below 0) - 75 per wrong answer and per
+    // hint, never below 50. sortKey orders by score, then time. (scoreMystery in mystery-rules.js)
+    function validSolve(dayId, uid) {
+      let d = request.resource.data;
+      let level = dayId[11:dayId.size()];
+      let base = level == 'easy' ? 300 : (level == 'moderate' ? 550 : 800);
+      let pen = (d.mistakes + d.hints) * 75;
+      return d.keys().hasOnly(['uid', 'username', 'date', 'level', 'diff', 'score', 'sortKey', 'ms', 'mistakes', 'hints', 'stars', 'avatar', 'at'])
+        && d.keys().hasAll(['uid', 'username', 'date', 'level', 'diff', 'score', 'sortKey', 'ms', 'mistakes', 'hints', 'stars', 'avatar', 'at'])
+        && d.uid == uid
+        && d.username == get(userPath(uid)).data.username
+        && d.date == dayId[0:10] && d.diff == level
+        && d.level is int && d.level >= 1 && d.level <= 365
+        && d.ms is int && d.ms >= 0 && d.ms <= 86400000
+        && d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 200
+        && d.hints is int && d.hints >= 0 && d.hints <= 200
+        && d.stars is int && d.stars >= 1 && d.stars <= 3
+        && validAvatar(d.avatar)
+        && d.at is number
+        && d.score is int && d.score >= 50
+        && (d.score == 50
+          || (d.ms >= 600000 && d.score <= base - pen)
+          || (d.ms < 600000 && d.score <= base - pen + 201 - d.ms / 3000.0))
+        && d.sortKey is number
+        && d.sortKey >= (2000 - d.score) * 1000000
+        && d.sortKey < (2000 - d.score) * 1000000 + 1000000;
+    }
+
     // Lets a returning player find their own results across days (collection-group query on uid).
     match /{path=**}/entries/{uid} { allow read: if true; }
     // The day in the id must be the server's date, give or take one day for time zones.

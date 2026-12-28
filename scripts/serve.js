@@ -11,6 +11,7 @@ const port = process.env.PORT || 5173;
 http.createServer(async (req, res) => {
   let p = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^(\.\.[\\/])+/, '');
   if (p === '/' || p === '\\') p = '/index.html';
+  if (/^[\\/]mystery$/.test(p)) p = '/mystery.html'; // the same rewrite as firebase.json
   try {
     const data = await readFile(join(root, p));
     res.writeHead(200, { 'Content-Type': types[extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });

@@ -1,6 +1,8 @@
 // Checks firestore.rules against the Firestore emulator (no dependencies; talks to its REST API).
 // Run:  npm run test:rules     (needs Java for the emulator)
 // Each case states whether the write must be ALLOWED or DENIED; any mismatch fails the run.
+import { scoreMystery } from '../public/js/mystery-rules.js';
+
 const PROJECT = 'petdoku-101';
 const HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
 const ROOT = `projects/${PROJECT}/databases/(default)/documents`;
@@ -109,6 +111,41 @@ const late = { totalPoints: entry('u3', 'carol', 'level_easy').score, solved: 1 
 await expect(D, 'late result also lengthening the streak', 'u3', result('u3', 'carol', 'level_moderate', late, { date: day(-1), stats: { lastDate: TODAY, streak: 2, bestStreak: 2 } }));
 await expect(D, 'late result claiming a later date', 'u3', result('u3', 'carol', 'level_moderate', late, { date: day(-1), stats: { lastDate: day(1) } }));
 await expect(A, 'late result keeping date and streak', 'u3', result('u3', 'carol', 'level_moderate', late, { date: day(-1), stats: { lastDate: TODAY } }));
+
+// ---- Petdoku Mystery: its own results and stats ----
+const solve = (uid, username, level, o = {}) => {
+  const ms = o.ms ?? 200000, mistakes = o.mistakes ?? 0, hints = o.hints ?? 0;
+  const r = scoreMystery(level, { ms, mistakes, hints }); // the app's own formula
+  return { uid, username, date: o.date ?? TODAY, level: 100, diff: level, ...r, ms, mistakes, hints, avatar: 2, at: Date.now(), ...(o.set || {}) };
+};
+const solveRef = (uid, level, date = TODAY) => `mysteryDays/${date}_${level}/solves/${uid}`;
+const mstats = (level, points, o = {}) => ({ streak: 1, bestStreak: 1, lastDate: TODAY, lastGame: `${TODAY}_${level}`, totalPoints: points, solved: 1, ...o });
+const m1 = solve('u1', 'alice', 'easy'), m2 = solve('u1', 'alice', 'hard', { mistakes: 3, hints: 2, ms: 1500000 });
+await expect(D, 'mystery: stats without a result', 'u1', [create('mysteryStats/u1', mstats('easy', 500))]);
+await expect(D, 'mystery: first stats with extra points', 'u1', [create(solveRef('u1', 'easy'), m1), create('mysteryStats/u1', mstats('easy', m1.score + 1))]);
+await expect(D, 'mystery: first stats with a long streak', 'u1', [create(solveRef('u1', 'easy'), m1), create('mysteryStats/u1', mstats('easy', m1.score, { streak: 9, bestStreak: 9 }))]);
+await expect(D, 'mystery: first stats with an extra field', 'u1', [create(solveRef('u1', 'easy'), m1), create('mysteryStats/u1', mstats('easy', m1.score, { username: 'x' }))]);
+await expect(D, 'mystery: player without a profile', 'u9', [create(solveRef('u9', 'easy'), solve('u9', 'nobody', 'easy')), create('mysteryStats/u9', mstats('easy', m1.score))]);
+await expect(D, 'mystery: result that also raises Petdoku totals', 'u1', [create(solveRef('u1', 'easy'), m1), update('users/u1', { streak: 1, bestStreak: 1, lastDate: TODAY, lastGame: `${TODAY}_easy`, totalPoints: 99999, solved: 9 })]);
+await expect(A, 'mystery: first result with its stats', 'u1', [create(solveRef('u1', 'easy'), m1), create('mysteryStats/u1', mstats('easy', m1.score))]);
+await expect(D, 'mystery: same result again', 'u1', [create(solveRef('u1', 'easy'), m1), update('mysteryStats/u1', mstats('easy', m1.score * 2, { solved: 2 }))]);
+await expect(D, 'mystery: later stats without a result', 'u1', [update('mysteryStats/u1', mstats('easy', m1.score * 2, { solved: 2 }))]);
+await expect(D, 'mystery: later stats with too many points', 'u1', [create(solveRef('u1', 'hard'), m2), update('mysteryStats/u1', mstats('hard', m1.score + m2.score + 5, { solved: 2 }))]);
+await expect(A, 'mystery: second result, wrong answers and hints, no speed bonus', 'u1', [create(solveRef('u1', 'hard'), m2), update('mysteryStats/u1', mstats('hard', m1.score + m2.score, { solved: 2 }))]);
+await expect(A, 'mystery: result at the 50 point minimum', 'u2', [create(solveRef('u2', 'easy'), solve('u2', 'bob', 'easy', { mistakes: 200, hints: 200 }))]);
+await expect(D, "mystery: another player's stats", 'u2', [update('mysteryStats/u1', { totalPoints: 1 })]);
+await expect(D, 'mystery: edit a result', 'u1', [update(solveRef('u1', 'easy'), { score: 500 })]);
+await expect(D, 'mystery: delete stats', 'u1', [{ delete: `${ROOT}/mysteryStats/u1` }]);
+const badSolve = (label, set, level = 'moderate', o = {}) => expect(D, 'mystery: ' + label, 'u2', [create(solveRef('u2', level, o.date), solve('u2', o.name ?? 'bob', level, { ...o, set }))]);
+await badSolve('score above what the solve allows', { score: 760, sortKey: 1240 * 1e6 });
+await badSolve('rank key that does not match', { sortKey: 1 });
+await badSolve('201 wrong answers', { mistakes: 201 });
+await badSolve('level that does not match the board', { diff: 'hard' });
+await badSolve('extra field', { note: 'x' });
+await badSolve('text for a number', { hints: '<b>1</b>' });
+await badSolve("someone else's username", {}, 'moderate', { name: 'alice' });
+await expect(D, 'mystery: unknown level', 'u2', [create(solveRef('u2', 'insane'), solve('u2', 'bob', 'easy', { set: { diff: 'insane' } }))]);
+await badSolve('last month', {}, 'moderate', { date: day(-30) });
 
 // ---- nothing can be changed or removed afterwards ----
 await expect(D, 'edit a result', 'u1', [update(`days/${TODAY}_level_easy/entries/u1`, { score: 500 })]);

@@ -17,8 +17,9 @@ and column; pets may not touch, even diagonally. Every board has exactly one sol
 
 ```powershell
 npm run dev            # static server on http://localhost:5173 (add ?demo to use the offline localStorage backend)
-npm test               # verify-season, verify-score, verify-compare (instant), verify-puzzles (about 11 minutes; add --full to the script to recheck every Hard board's earlier attempts) then verify-hints (seconds)
+npm test               # verify-season, verify-score, verify-compare, verify-mystery (instant), verify-puzzles (about 11 minutes; add --full to the script to recheck every Hard board's earlier attempts) then verify-hints (seconds)
 npm run test:rules     # firestore.rules against the emulator (Java 17+, uses firebase-tools@13 via npx)
+npm run build:mystery  # regenerate public/mystery.json (about 3 minutes; never after launch without a new seed version)
 npm run build:puzzles  # regenerate public/puzzles.json (several minutes on worker threads; only when seeds, sizes or difficulty bands change)
 firebase deploy --project petdoku-101 --only hosting                   # both sites
 firebase deploy --project petdoku-101 --only hosting,firestore:rules   # when firestore.rules changed
@@ -32,6 +33,12 @@ results are rejected by the old rules.
 | File | Role |
 |---|---|
 | `public/index.html` | Shell page; loads `js/app.js` |
+| `public/mystery.html`, `public/js/mystery.js`, `public/css/mystery.css` | The second game, Petdoku Mystery, at `/mystery` (see its section) |
+| `public/js/mystery-rules.js` | Mystery clue meanings, wording, deduction engine, bands, scoring; no DOM |
+| `public/js/mystery-art.js` | Mystery furniture (SVG) and floors |
+| `public/mystery.json` | Mystery boards: `easy`, `moderate`, `hard`, 365 each |
+| `scripts/mystery-gen.js`, `scripts/build-mystery.js`, `scripts/verify-mystery.js` | Mystery generator (not shipped), bank builder, checks |
+| `public/js/ui.js` | Shared by both games: icons, toast, sheets, back-gesture layers, theme, share sheet, onboarding, how-to slides |
 | `public/js/app.js` | All UI and game logic: screens, board, taps, hints UI, results, share, leaderboard, how-to |
 | `public/js/puzzle.js` | Seeded generator, solver, difficulty bands (`BANDS`, `generateGraded`), daily schedule (`levelFor`), level configs (`DIFFS`, `configFor`), scoring (`scoreFor`) |
 | `public/js/grade.js` | Difficulty grade of a board (`gradePuzzle`): solves it with the hint engine and counts the kinds of step needed; no DOM |
@@ -100,6 +107,33 @@ results are rejected by the old rules.
   line, then line of one colour) are tried before anything needing look-ahead, and by-eye boards never need more (`verify-hints.js`
   checks this). The default order without `eye` is what `grade.js` measures; leave it alone.
 
+## Petdoku Mystery (`/mystery`)
+
+"Who took the treats?": place N pets, one per row and column, from one clue each. The treats' owner shared a room with exactly one
+other pet, the thief. The idea is common to clue-placement puzzles; art, names, wording and boards are our own and must stay so.
+
+- **Launch**: 1 January 2027, 6:00 IST (owner's decision). A hosting deploy before then publishes it early. Boards start on 25 Dec 2026
+  (`START`); days before today are practice. Leaderboards start at `LAUNCH`.
+- **Levels**: Easy 6×6, Moderate 7×7, Hard 9×9. Board = `mystery.json[level][levelFor(date) - 1]`. No generator ships, so a failed
+  download shows a Retry screen.
+- **Never rebuild `mystery.json` with other seeds, bands or engine steps once a day has been played**; add a new seed version with a start
+  date instead. Clues are stored as data, so `phrase` (wording) can change at any time.
+- **Engine** (`nextStep`): tier 1 (Easy) a pet, row or column has one square left, or "the only pet on"; tier 2 (Moderate) a clue about a
+  placed pet, a pet locked in one line, owner's-room steps; tier 3 (Hard) clues between unplaced pets, two pets in two lines, a line only
+  one pet can use. `solveAll` is a separate plain search used to check it.
+- **Placements are not judged until Submit.** A wrong Submit costs 75 and never says which pet is wrong; the same answer twice costs once.
+  Hints compare placements with the solution first (charged once per pet and square, `badPaid`), then run the engine on the correct pets and `G.out` (what earlier
+  hints ruled out), never on the player's notes; charged once per pet placed.
+- **Undo** restores a snapshot of pets, notes and crosses (`change()`), one per action.
+- **Backend**: `createBackend(MYSTERY)`. Results in `mysteryDays/{date_level}/solves/{uid}`, stats in `mysteryStats/{uid}` (numbers and dates
+  only; names come from `users`). Petdoku's totals are never touched. The results collection must not be called `entries`: Compare and
+  history read every collection with that name.
+- **Limits**: `MAX_WRONG` / `MAX_HINTS` (200) must match `MYSTERY.maxWrong` and `firestore.rules`. `scoreMystery` is mirrored in `validSolve`.
+- **Storage**: `purr:myst:hist:<uid>`, `purr:myst:game:<uid>:<level>:<date>`, `purr:myst:seenHowTo`; demo only: `purr:myst:entries:<dayId>`,
+  `purr:myst:stats`.
+- `firebase.json` rewrites `/mystery` before the catch-all; `scripts/serve.js` does the same. The page uses absolute asset paths.
+- Not built: Compare, badges, restoring results older than today on a new device.
+
 ## Screens (all in `app.js`)
 
 - **Home** (`home`): Score Attack card (progress "N of 3 solved", day's total points) opens the level list
@@ -148,6 +182,7 @@ localStorage (per browser):
 | `purr:g2:<uid>:<slot>:<date>` | saved in-progress game (`at` = time saved, `paused` = clock stopped) |
 | `purr:lost:<uid>:<slot>:<date>` | out-of-lives marker (ranked games only) |
 | `purr:settings`, `purr:seenHowTo` | preferences |
+| `purr:restore` | uid that signed in with Google on `/mystery`; Petdoku runs `restoreHist` for it on its next start, then removes it |
 | `purr:theme` | `light` or `dark`, set by the sun/moon chip next to the streak on Home; absent = follow the phone (`applyTheme` in `app.js` sets `data-theme` on `<html>`; the click handler wraps it in `document.startViewTransition` so the new theme spreads from the button as a growing circle, skipped under `prefers-reduced-motion` or where the API is missing; `app.css` has a `[data-theme="dark"]` copy of every dark block) |
 | `purr:users`, `purr:me`, `purr:entries:<dayId>` | demo backend only |
 

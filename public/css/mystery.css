@@ -1,0 +1,62 @@
+/* Petdoku Mystery only. Tokens, buttons, sheets, rows and calendar come from app.css. */
+.nav.three { grid-template-columns: repeat(3, 1fr); }
+.brand { font-size: 1.3rem; }
+.links { display: flex; justify-content: center; gap: 24px; margin-top: 14px; }
+.links a { color: inherit; }
+
+/* The game fills the screen: board on top, clues scroll in the space left, tools at the bottom. */
+.play.myst { height: 100dvh; min-height: 520px; gap: 8px; }
+.myst .board-wrap { position: relative; flex: none; }
+.scene { --n: 6; position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: min(100%, 460px, calc(100dvh - 370px)); min-width: 270px; aspect-ratio: 1; grid-auto-rows: minmax(0, 1fr); border: 4px solid #2B2118; border-radius: 10px; background: #2B2118; overflow: hidden; color: #2B2118; }
+.mc { position: relative; display: grid; place-items: center; min-width: 0; overflow: hidden; background-color: var(--tint); border: 0 solid #2B2118; border-right: 1px solid rgba(43,33,24,.28); border-bottom: 1px solid rgba(43,33,24,.28); }
+.mc.plank { background-image: repeating-linear-gradient(0deg, rgba(43,33,24,.06) 0 1px, transparent 1px 25%); }
+.mc.check { background-image: conic-gradient(rgba(255,255,255,.38) 25%, transparent 0 50%, rgba(255,255,255,.38) 0 75%, transparent 0); background-size: 50% 50%; }
+.mc.grass { background-image: radial-gradient(rgba(60,120,50,.25) 1px, transparent 1.6px); background-size: 9px 9px; }
+.mc.wr { border-right: 4px solid #2B2118; } .mc.wb { border-bottom: 4px solid #2B2118; }
+.mc.er { border-right: 0; } .mc.eb { border-bottom: 0; }
+.mc > * { grid-area: 1 / 1; }
+.furn { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mc .cat { position: relative; width: 100%; height: 100%; padding: 5%; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff); }
+.mc .cat.ghost { opacity: .75; }
+.mc.pop .cat { animation: bounce-in .35s var(--ease); }
+.mc.hop .cat { animation: hop .5s ease-out .2s 1; }
+.mc::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.mc.taken::after { background: rgba(43,33,24,.3); }
+.mc.foc::after { box-shadow: inset 0 0 0 3px #1F6FD6; }
+.mc.taken.foc::after { box-shadow: inset 0 0 0 3px #1F6FD6; }
+.mc.mine::after { box-shadow: inset 0 0 0 3px #E8693A; }
+.mc.clash::after { background: rgba(211,47,69,.3); box-shadow: inset 0 0 0 3px #D32F45; }
+.mc.target::after { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 6px #2F8F3A; background: none; }
+/* crosses: the player's own, and squares ruled out by a hint (green) */
+.xx, .ro { position: relative; width: 56%; height: 56%; --c: #2B2118; background: linear-gradient(45deg, transparent 43%, var(--c) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--c) 43% 57%, transparent 57%); opacity: .8; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.ro { --c: #23793A; opacity: 1; }
+.nt { position: absolute; inset: 1px; display: flex; flex-wrap: wrap; gap: 1px; align-content: center; justify-content: center; }
+.nt u { text-decoration: none; font: 800 clamp(9px, 2.7vw, 13px)/1 var(--body); padding: 1px 2px; min-width: 1.15em; text-align: center; border-radius: 4px; background: rgba(255,255,255,.88); color: #2B2118; }
+.nt u.on { background: #1F6FD6; color: #fff; }
+.rn { position: absolute; z-index: 2; pointer-events: none; padding: 1px 3px; font: 800 clamp(8.5px, 2.4vw, 11px)/1.1 var(--body); letter-spacing: .02em; color: #2B2118; background: rgba(255,255,255,.78); border-bottom-right-radius: 6px; white-space: nowrap; }
+.rn.on { background: #1F6FD6; color: #fff; }
+.scene.no { animation: shake .3s; }
+.off .mc, .off .rn, .off .cards2, .off .tools { visibility: hidden; }
+.scene.mini { width: min(230px, 62vw); min-width: 0; aspect-ratio: auto; margin: 0 auto; }
+.scene.mini .mc { aspect-ratio: 1; }
+
+.cards2 { flex: 1; min-height: 110px; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 7px; align-content: start; padding: 3px; overscroll-behavior: contain; }
+.cards2[hidden] { display: none; }
+.clue { display: grid; grid-template-columns: 38px 1fr; gap: 7px; align-items: center; text-align: left; padding: 7px 8px; min-height: 58px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 1.5px var(--line); font-size: .82rem; line-height: 1.25; }
+.clue .cat { width: 38px; height: 38px; }
+.clue b { display: block; font: 800 .92rem var(--display); }
+.clue.in { background: var(--sage-soft); }
+.clue.own { background: color-mix(in oklab, var(--gold) 26%, var(--card)); }
+.clue.sel { box-shadow: 0 0 0 3px var(--accent); }
+.clue.clash { box-shadow: 0 0 0 3px var(--berry); }
+
+.play.myst .tools { margin: 0; flex: none; }
+.tools.five { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.tools .tool.on { background: var(--accent); color: var(--accent-ink); }
+.tools .submit { grid-column: 1 / -1; min-height: 48px; }
+.play.myst .hintmsg { margin-top: 0; flex: none; }
+.play.myst .hintbar { margin-bottom: 0; }
+.hpets { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .84rem; color: var(--ink2); }
+.hpets .cat { width: 26px; height: 26px; }
+.thief { font: 800 1.15rem var(--display); margin-bottom: 4px; }
+@media (prefers-reduced-motion: reduce) { .mc .cat, .scene.no { animation: none !important; } }

@@ -53,6 +53,15 @@ if (!isMainThread) {
     const r = M.scoreMystery(level, { ms, mistakes, hints }), { lines, total: sum } = M.mysteryParts(level, { ...r, ms, mistakes, hints });
     if (lines.reduce((t, l) => t + l[1], 0) !== r.score || sum !== r.score) { bad++; console.log('FAIL score', level, ms, mistakes, hints); }
   }
+  // Restoring results: what counts as missing, and what a merge may and may not replace.
+  const res = (score, o = {}) => ({ score, sortKey: 1, ms: 1000, mistakes: 0, hints: 0, stars: 3, ...o }), day = '2027-01-02', is = (label, ok) => { if (!ok) { bad++; console.log('FAIL restore:', label); } };
+  is('empty history', M.isMissing({}, 1) && !M.isMissing({}, 0) && !M.isMissing({}, undefined));
+  is('complete history', !M.isMissing({ [day]: { easy: res(1, { sent: true }) } }, 1));
+  is('practice and unsent results do not count as sent', M.isMissing({ [day]: { easy: res(1, { practice: true }), hard: res(2) } }, 1));
+  const h = M.mergeResults({ [day]: { easy: res(1, { practice: true }), hard: res(2, { practice: false }) } }, [{ date: day, game: 'easy', ...res(400) }, { date: '2027-01-01', game: 'moderate', ...res(500) }], () => 7);
+  is('server result replaces practice', h[day].easy.score === 400 && h[day].easy.practice === false && h[day].easy.sent && h[day].easy.level === 7);
+  is('unsent result is kept, still unsent', h[day].hard.score === 2 && !h[day].hard.sent);
+  is('other days are added, and nothing is missing after', h['2027-01-01'].moderate.score === 500 && !M.isMissing(h, 2));
   const jobs = levels.flatMap((level) => (bank[level] || []).map((_, k) => ({ level, k }))), W = Math.max(1, Math.min(cpus().length - 1, 12));
   await Promise.all(Array.from({ length: W }, (_, w) => new Promise((ok, no) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: jobs.filter((_, i) => i % W === w) });

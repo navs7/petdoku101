@@ -75,8 +75,7 @@ function localBackend(game) {
     },
     async board(dayId) { return Object.values(ls.get(game.demo + dayId, {})).map(clean).sort((a, b) => a.sortKey - b.sortKey).slice(0, 50); },
     async points(uids) { const u = users(); return Object.fromEntries(uids.filter((k) => u[k]).map((k) => [k, u[k].totalPoints || 0])); },
-    async mine(dayIds) { return dayIds.flatMap((d) => { const e = ls.get(game.demo + d, {})[me]; return e ? [[d, clean(e)]] : []; }); },
-    async profile(uid) { const u = users()[uid]; return u ? cleanUser(u) : null; },
+    async profile(uid) { const u = users()[uid]; return u ? cleanUser(withStats(u)) : null; },
     async entriesOf(who, from = '') {
       const out = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -190,23 +189,18 @@ async function firebaseBackend(game) {
       const q = F.query(F.collection(db, game.days, dayId, game.results), F.orderBy('sortKey'), F.limit(50));
       return (await F.getDocs(q)).docs.map((d) => clean(d.data()));
     },
-    // Own results on the given boards, read by id: [[dayId, result]]
-    async mine(dayIds) {
-      const docs = await Promise.all(dayIds.map((d) => F.getDoc(F.doc(db, game.days, d, game.results, uid))));
-      return docs.flatMap((s, i) => (s.exists() ? [[dayIds[i], clean(s.data())]] : []));
-    },
     // totalPoints for a list of players (Firestore 'in' takes 30 ids at a time), to show their level
     async points(uids) { return Object.fromEntries((await profiles(uids)).map((u) => [u.uid, u.totalPoints])); },
     // One player's current profile (streak, level, points) for a comparison.
     async profile(who) {
-      const d = await F.getDoc(F.doc(db, 'users', id(who)));
-      return d.exists() ? { ...cleanUser(d.data()), uid: d.id } : null;
+      const [d, st] = await Promise.all([F.getDoc(F.doc(db, 'users', id(who))), game.stats && F.getDoc(F.doc(db, game.stats, id(who)))]);
+      return d.exists() ? { ...cleanUser({ ...d.data(), ...(game.stats ? { ...NO_STATS, ...st.data() } : {}) }), uid: d.id } : null;
     },
     // A player's results from `from` (YYYY-MM-DD) on. The (uid, date) index makes this read only those days; until that
     // index is built the query is refused, and the whole history is read instead.
     async entriesOf(who, from = '') {
-      const base = [F.collectionGroup(db, 'entries'), F.where('uid', '==', who)];
-      const get = async (q) => (await F.getDocs(q)).docs.map((d) => { const dayId = d.ref.parent.parent.id; return { date: dayId.slice(0, 10), game: dayId.slice(11), ...cleanEntry(d.data()) }; });
+      const base = [F.collectionGroup(db, game.results), F.where('uid', '==', who)];
+      const get = async (q) => (await F.getDocs(q)).docs.map((d) => { const dayId = d.ref.parent.parent.id; return { date: dayId.slice(0, 10), game: dayId.slice(11), ...clean(d.data()) }; });
       if (!from) return get(F.query(...base));
       try { return await get(F.query(...base, F.where('date', '>=', from))); }
       catch (e) { if (e.code !== 'failed-precondition') throw e; return (await get(F.query(...base))).filter((x) => x.date >= from); }
@@ -243,7 +237,7 @@ async function firebaseBackend(game) {
       uid = r.user.uid;
       return (profile = await loadPlayer());
     },
-    // Own ranked results as local history records: [{ date, game, rec }]
+    // Own ranked results as Petdoku's local history records (Mystery restores through entriesOf): [{ date, game, rec }]
     async history() {
       const q = F.query(F.collectionGroup(db, 'entries'), F.where('uid', '==', uid));
       return (await F.getDocs(q)).docs.map((d) => {

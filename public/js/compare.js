@@ -5,7 +5,7 @@ export const GAMES = [['level_easy', 'Easy'], ['level_moderate', 'Moderate'], ['
 
 // Both players' ranked results from `from` on, matched board by board (same day, same game).
 // a = your results, b = theirs: [{ date, game, score, sortKey, ms, mistakes, hints }].
-export function h2h(a, b, from, today) {
+export function h2h(a, b, from, today, games = GAMES) {
   const keep = (l) => l.filter((e) => e.date >= from && e.game !== 'level');
   const A = keep(a), B = keep(b), theirs = new Map(B.map((e) => [e.date + e.game, e]));
   const rounds = []; // boards both played, oldest first; r: 1 you won, -1 they won, 0 level
@@ -27,7 +27,7 @@ export function h2h(a, b, from, today) {
   };
   let run = { who: 0, len: 0 }; // who has won the latest boards in a row
   for (let i = rounds.length - 1; i >= 0 && rounds[i].r; i--) { if (run.len && rounds[i].r !== run.who) break; run = { who: rounds[i].r, len: run.len + 1 }; }
-  return { rounds, n, you: count(1), them: count(-1), tie: count(0), run, days, byGame: GAMES.map(([g, l]) => ({ l, you: count(1, g), them: count(-1, g), tie: count(0, g) })), a: side(A, msA), b: side(B, msB) };
+  return { rounds, n, you: count(1), them: count(-1), tie: count(0), run, days, byGame: games.map(([g, l]) => ({ l, you: count(1, g), them: count(-1, g), tie: count(0, g) })), a: side(A, msA), b: side(B, msB) };
 }
 
 // 1 when you are ahead on a stat, 2 when they are, 0 when level or unknown. d > 0: higher is better; d < 0: lower is.

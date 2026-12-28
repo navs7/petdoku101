@@ -23,6 +23,7 @@ npm run build:mystery  # regenerate public/mystery.json (about 3 minutes; never 
 npm run build:puzzles  # regenerate public/puzzles.json (several minutes on worker threads; only when seeds, sizes or difficulty bands change)
 firebase deploy --project petdoku-101 --only hosting                   # both sites
 firebase deploy --project petdoku-101 --only hosting,firestore:rules   # when firestore.rules changed
+firebase deploy --project petdoku-101 --only hosting,firestore         # when firestore.indexes.json changed too (firestore:rules skips indexes)
 ```
 
 Deploy rules together with hosting whenever leaderboard ids or entry fields change, otherwise new
@@ -42,6 +43,7 @@ results are rejected by the old rules.
 | `public/js/app.js` | All UI and game logic: screens, board, taps, hints UI, results, share, leaderboard, how-to |
 | `public/js/puzzle.js` | Seeded generator, solver, difficulty bands (`BANDS`, `generateGraded`), daily schedule (`levelFor`), level configs (`DIFFS`, `configFor`), scoring (`scoreFor`) |
 | `public/js/grade.js` | Difficulty grade of a board (`gradePuzzle`): solves it with the hint engine and counts the kinds of step needed; no DOM |
+| `public/js/stats.js` | Screens both games share: Compare sheet (`compare`), Me page (`mePage`), `levelOf`, unlocked badges, Google link. Each game passes in its badges, ranks and wording |
 | `public/js/compare.js` | Head-to-head maths (`h2h`, `dir`, `rel`); no DOM so `scripts/verify-compare.js` can test it |
 | `public/js/hints.js` | Pure hint engine (`nextHint`, `applyHint`); no DOM so scripts can test it |
 | `public/js/backend.js` | Two backends with one interface: local demo (localStorage) and Firebase |
@@ -140,10 +142,17 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
   only; names come from `users`). Petdoku's totals are never touched. The results collection must not be called `entries`: Compare and
   history read every collection with that name.
 - **Limits**: `MAX_WRONG` / `MAX_HINTS` (200) must match `MYSTERY.maxWrong` and `firestore.rules`. `scoreMystery` is mirrored in `validSolve`.
-- **Storage**: `purr:myst:hist:<uid>`, `purr:myst:game:<uid>:<level>:<date>`, `purr:myst:quit:<uid>:<level>:<date>`, `purr:myst:seenHowTo`; demo only: `purr:myst:entries:<dayId>`,
+- **Storage**: `purr:myst:hist:<uid>`, `purr:myst:game:<uid>:<level>:<date>`, `purr:myst:quit:<uid>:<level>:<date>`, `purr:myst:seenHowTo`, `purr:myst:badges:<uid>`; demo only: `purr:myst:entries:<dayId>`,
   `purr:myst:stats`.
 - `firebase.json` rewrites `/mystery` before the catch-all; `scripts/serve.js` does the same. The page uses absolute asset paths.
-- Not built: Compare, badges, restoring results older than today on a new device.
+- **Me and Compare** use `stats.js`, as in Petdoku, with Mystery's own `badges`, `TITLES` and levels; both read `mysteryStats` and `solves`
+  only (`entriesOf` and `profile` in `backend.js` follow the game). Badges count ranked results; keep their number a multiple of four.
+- **Restore** (`restore`, every start): when this browser holds fewer sent ranked results than `S.me.solved`, all are fetched with
+  `entriesOf` and the server's copy wins (`isMissing`, `mergeResults` in `mystery-rules.js`, tested by `verify-mystery.js`). No Google flag is needed.
+- Compare keeps results for 5 minutes; `send` in both games must call `forgetEntries`.
+- The `solves` collection-group queries need their rule in `firestore.rules` and their two entries in `firestore.indexes.json`. The emulator
+  does not enforce indexes, and `entriesOf` hides a missing (uid, date) index by reading everything: check with `firebase firestore:indexes`.
+- Not built: levels (`Lv`) in leaderboard rows.
 
 ## Screens (all in `app.js`)
 
@@ -162,8 +171,8 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 - **Leaderboard loading**: `rankSeen` keeps each fetched list for the page visit. A seen list is drawn at once,
   refetched, and redrawn only if it changed. Rows are drawn before `points()` returns; `tagLevels` then adds the
   `Lv` tags in place so an open score breakdown stays open. The result sheet's rank lookup does not use this cache, and submitting a result clears it.
-- **Compare** (`compare`, `h2h` in `app.js`): no friend list (a friends/requests feature was built and then removed; its Firestore documents, if any, are unreachable since the rules no longer match them). Any player can be compared: an opened leaderboard row has a "Compare with @name" button (hidden on your own row) and an All-time row opens the comparison directly. `compare` loads both players' results with `S.be.entriesOf(uid, from)` through `entriesSince` (kept 5 minutes per player; a collection-group query on `uid` plus `date >= from`, so it needs the composite index in `firestore.indexes.json`; without the index it falls back to reading everything and filtering) and the other player's current profile with `S.be.profile(uid)`. `h2h` (in `public/js/compare.js`, no DOM, tested by `scripts/verify-compare.js`) does the maths: shared boards matched by date and game, compared by `sortKey`, wins, per-game tally, run of wins, per-side averages and per-day points. The sheet has an SVG radar and area chart (no libraries; motion skipped under `prefers-reduced-motion`). Everything read goes through `cleanUser` / `cleanEntry`.
-- **Me** (`me`): level ring from `totalPoints` (`levelOf`: level L starts at 400 x (L-1)^2; `RANKS` names), compact streak card with a 7-day strip, 20 badges (`badgeList`: add one by adding a row; keep the grid at 20; a dot marks new ones, tracked in `purr:badges:<uid>`; tap shows the rule via `data-bdg`), stat tiles. Badges come from `hist()` (ranked only, via `myGames`), so they depend on local history (`restoreHist` after a sign-in). The leaderboard rows show `Lv N` from `S.be.points(uids)` (one `in` query per 30 players; the all-time tab reuses its own totals).
+- **Compare** (`compare` in `stats.js`, `h2h` in `compare.js`): no friend list (a friends/requests feature was built and then removed; its Firestore documents, if any, are unreachable since the rules no longer match them). Any player can be compared: an opened leaderboard row has a "Compare with @name" button (hidden on your own row) and an All-time row opens the comparison directly. `compare` loads both players' results with `S.be.entriesOf(uid, from)` through `entriesSince` (kept 5 minutes per player; a collection-group query on `uid` plus `date >= from`, so it needs the composite index in `firestore.indexes.json`; without the index it falls back to reading everything and filtering) and the other player's current profile with `S.be.profile(uid)`. `h2h` (in `public/js/compare.js`, no DOM, tested by `scripts/verify-compare.js`) does the maths: shared boards matched by date and game, compared by `sortKey`, wins, per-game tally, run of wins, per-side averages and per-day points. The sheet has an SVG radar and area chart (no libraries; motion skipped under `prefers-reduced-motion`). Everything read goes through `cleanUser` / `cleanEntry`.
+- **Me** (`me`, drawn by `mePage` in `stats.js`): level ring from `totalPoints` (`levelOf`: level L starts at 400 x (L-1)^2; `RANKS` names), compact streak card with a 7-day strip, 20 badges (`badgeList`: add one by adding a row; keep the grid at 20; a dot marks new ones, tracked in `purr:badges:<uid>`; tap shows the rule via `data-bdg`), stat tiles. Badges come from `hist()` (ranked only, via `myGames`), so they depend on local history (`restoreHist` after a sign-in). The leaderboard rows show `Lv N` from `S.be.points(uids)` (one `in` query per 30 players; the all-time tab reuses its own totals).
 - **Result sheet** (`resultSheet(mode, date, rec, fromHome, diff, fresh)`): the rank line is a highlighted box (`.rankbox`, gold for the top three); `fresh` lists badges this solve unlocked (`checkWin` compares `earnedBadges()` before and after saving the result) and shows them in a green "unlocked" box; a "Keep your progress" box for unlinked players until `SAVE_PROMO_END` (9 Dec 2026), stars with a one-line explanation (`starNote`), hearts, three facts
   (score or final time, solve time, hints used), rank, Share, See leaderboard, Other levels (Score Attack), Done.
 - **Share** (`share` → `copyText` + sheet; `shareText(date, mode, diff)` builds the text): the message is copied to the

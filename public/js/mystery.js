@@ -5,6 +5,7 @@ import { pet, mountSprite, ANIMALS } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { createBackend, MYSTERY, ls } from './backend.js';
 import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, TEST_HOST } from './ui.js';
+import { compare, mePage, linkGoogle, unlocked, levelOf, sinceText, forgetEntries } from './stats.js';
 import * as M from './mystery-rules.js';
 import { furniture, pieceArt, FLOORS, labelCell } from './mystery-art.js';
 
@@ -45,6 +46,7 @@ async function send(date, lv, rec) {
   catch (e) { if (e.message === 'already') mark(); throw e; }
   finally { inFlight.delete(id); }
   mark();
+  forgetEntries();
 }
 // Ranked results that never reached the server are sent again; the rules accept about a day either side.
 let resending = null;
@@ -60,16 +62,18 @@ function resend() {
     if (!inGame() && !$('.scrim') && !$('.howto')) go(S.tab);
   })().finally(() => { resending = null; }));
 }
-// On a browser without today's results (new device, cleared data): fetch them, so a solved board is not offered again.
-async function restoreToday() {
-  const need = LEVELS.filter((lv) => !recOf(S.today, lv)), date = S.today;
+// This browser holds fewer ranked results than the server counted (new device, cleared data, played elsewhere): fetch
+// them all, so the Me page is right and a solved board is not offered again.
+async function restore() {
+  if (!M.isMissing(hist(), S.me.solved)) return;
   try {
-    for (const [id, e] of await S.be.mine(need.map((lv) => `${date}_${lv}`))) {
-      const { score, sortKey, ms, mistakes, hints, stars } = e;
-      saveRec(date, id.slice(11), { score, sortKey, ms, mistakes, hints, stars, level: levelFor(date), practice: false, sent: true });
-    }
-  } catch (e) { console.warn('Today’s results could not be loaded', e); }
+    const got = await S.be.entriesOf(S.me.uid);
+    ls.set(histKey(), M.mergeResults(hist(), got, levelFor)); // history read after the wait: another tab may have added a result
+  } catch (e) { console.warn('Past results could not be loaded', e); }
 }
+
+const signedIn = () => ls.set('purr:restore', S.me.uid); // Petdoku then loads this player's history on its next start
+const switched = async (p) => { S.me = p; signedIn(); await restore(); go('home'); }; // to the Google account's own player
 
 // ---------------- boot ----------------
 applyTheme(localStorage.getItem('purr:theme'));
@@ -85,12 +89,12 @@ async function boot() {
       <p class="lede">We couldn’t reach the game server. Check your connection and retry.</p><button class="btn block" onclick="location.reload()">Retry</button></main>`;
     return;
   }
-  const start = async () => { await restoreToday(); go('home'); resend(); };
-  const signedIn = () => ls.set('purr:restore', S.me.uid); // Petdoku then loads this player's history on its next start
+  const start = async () => { await restore(); go('home'); resend(); };
   if (S.be.back === 'in' && S.me) signedIn();
   if (S.me) await start();
   else onboarding(S.be, { brand: 'Petdoku Mystery', title: 'Who took the treats?', lede: 'Read the clues, work out where every pet was, and catch the thief. Three new cases every day.' }, async (p, back) => { S.me = p; if (back) signedIn(); await start(); });
-  if (S.be.back === 'in' && !S.me) toast(NO_PLAYER, 6000);
+  if (S.be.back === 'link') toast('Progress saved to your Google account');
+  else if (S.be.back === 'in' && !S.me) toast(NO_PLAYER, 6000);
   addEventListener('online', () => { if (S.me) resend(); });
   // As in Petdoku, leaving the page does not stop the clock: only the player does.
   document.addEventListener('visibilitychange', () => {
@@ -113,9 +117,9 @@ function go(tab) {
   $$('.burst').forEach((e) => e.remove());
   dropKind('game'); dropKind('hint');
   if (tab === 'home') dropKind('tab'); else if (!nav.layers.some((l) => l.kind === 'tab')) addLayer(() => go('home'), 'tab');
-  const view = { home, days, ranks }[tab]();
+  const view = { home, days, ranks, me }[tab]();
   app.innerHTML = `<main class="screen">${view.html}</main>
-    <nav class="nav three" aria-label="Main">${[['home', 'Play', I.home], ['days', 'Calendar', I.cal], ['ranks', 'Ranks', I.trophy]]
+    <nav class="nav" aria-label="Main">${[['home', 'Play', I.home], ['days', 'Calendar', I.cal], ['ranks', 'Ranks', I.trophy], ['me', 'Me', I.user]]
       .map(([k, l, d]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${ico(d)}${l}</button>`).join('')}</nav>`;
   $('.nav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   scrollTo(0, 0);
@@ -205,7 +209,7 @@ function ranks() {
         const token = ++seq, rows = $('#rows', el), all = R.tab === 'all';
         if (R.date < min) R.date = min; if (R.date > S.today) R.date = S.today;
         $$('[data-f]', el).forEach((b) => b.setAttribute('aria-selected', b.dataset.f === R.tab));
-        $('#db', el).innerHTML = all ? '<p class="sub">Total points from every ranked case.</p>' : `<div class="datebar"><button class="iconbtn" data-dd="-1" aria-label="Previous day" ${R.date <= min ? 'disabled' : ''}>${ico(I.back)}</button>
+        $('#db', el).innerHTML = all ? '<p class="sub">Total points from every ranked case. Tap a player to compare.</p>' : `<div class="datebar"><button class="iconbtn" data-dd="-1" aria-label="Previous day" ${R.date <= min ? 'disabled' : ''}>${ico(I.back)}</button>
           <div><b>${R.date === S.today ? 'Today' : fmtDate(R.date)}</b><small>Case ${levelFor(R.date)} · ${lvName(R.tab)}</small></div>
           <button class="iconbtn" data-dd="1" aria-label="Next day" ${R.date >= S.today ? 'disabled' : ''}>${ico(I.fwd)}</button></div>`;
         rows.innerHTML = '';
@@ -214,15 +218,16 @@ function ranks() {
           const got = all ? await S.be.season() : await S.be.board(`${R.date}_${R.tab}`);
           if (token !== seq) return;
           list = got;
-          rows.innerHTML = got.length ? got.map((u, i) => `<${all ? 'div' : 'button'} class="row ${u.uid === S.me.uid ? 'me' : ''}" ${all ? '' : `data-row="${i}" aria-expanded="false"`} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar)}<span class="nm">@${esc(u.username)}<small>${all ? `${u.solved} solved · ${u.streak} day streak` : `${fmtTime(u.ms)} · ${u.mistakes ? many(u.mistakes, 'wrong answer') : 'first try'}${u.hints ? ' · ' + many(u.hints, 'hint') : ''}`}</small></span><span class="val">${all ? u.totalPoints : u.score}</span></${all ? 'div' : 'button'}>`).join('')
+          rows.innerHTML = got.length ? got.map((u, i) => `<${all && u.uid === S.me.uid ? 'div' : 'button'} class="row ${u.uid === S.me.uid ? 'me' : ''}" ${!all ? `data-row="${i}" aria-expanded="false"` : u.uid === S.me.uid ? '' : `data-cmp="${i}"`} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar)}<span class="nm">@${esc(u.username)}<small>${all ? `${u.solved} solved · ${u.streak} day streak` : `${fmtTime(u.ms)} · ${u.mistakes ? many(u.mistakes, 'wrong answer') : 'first try'}${u.hints ? ' · ' + many(u.hints, 'hint') : ''}`}</small></span><span class="val">${all ? u.totalPoints : u.score}</span></${all && u.uid === S.me.uid ? 'div' : 'button'}>`).join('')
             : `<div class="empty">${pet(4)}<p>No one has finished yet.<br>Be the first on the board.</p></div>`;
         } catch { if (token === seq) rows.innerHTML = '<div class="empty"><p>Could not load the scores. Check your connection.</p><button class="btn ghost" data-again>Try again</button></div>'; }
         finally { clearTimeout(wait); }
       };
       el.addEventListener('click', (e) => {
-        const f = e.target.closest('[data-f]'), d = e.target.closest('[data-dd]'), r = e.target.closest('[data-row]');
-        if (f) { R.tab = f.dataset.f; load(); } else if (d) { R.date = addDays(R.date, +d.dataset.dd); load(); } else if (e.target.closest('[data-again]')) load();
-        else if (r) { const was = r.getAttribute('aria-expanded') === 'true'; $$('.calc', el).forEach((c) => c.remove()); $$('[data-row]', el).forEach((x) => x.setAttribute('aria-expanded', 'false')); if (!was) { r.insertAdjacentHTML('afterend', calcHtml(R.tab, list[+r.dataset.row])); r.setAttribute('aria-expanded', 'true'); } }
+        const f = e.target.closest('[data-f]'), d = e.target.closest('[data-dd]'), r = e.target.closest('[data-row]'), c = e.target.closest('[data-cmp]');
+        if (c) compare(S, list[+c.dataset.cmp], { games: LEVELS.map((lv) => [lv, M.MYSTERY_LEVELS[lv].name]), clean: 'Solved on the first try' });
+        else if (f) { R.tab = f.dataset.f; load(); } else if (d) { R.date = addDays(R.date, +d.dataset.dd); load(); } else if (e.target.closest('[data-again]')) load();
+        else if (r) { const u = list[+r.dataset.row], was = r.getAttribute('aria-expanded') === 'true'; $$('.calc', el).forEach((c) => c.remove()); $$('[data-row]', el).forEach((x) => x.setAttribute('aria-expanded', 'false')); if (!was) { r.insertAdjacentHTML('afterend', calcHtml(R.tab, u)); r.setAttribute('aria-expanded', 'true'); if (u.uid !== S.me.uid) r.nextElementSibling.insertAdjacentHTML('afterbegin', `<div class="cfr"><button type="button" class="cmpbtn" data-cmp="${r.dataset.row}">${ico(I.friends)}Compare with @${esc(u.username)}</button></div>`); } }
       });
       load();
     },
@@ -231,6 +236,46 @@ function ranks() {
 function calcHtml(lv, r) {
   const { lines, total } = M.mysteryParts(lv, r);
   return `<dl class="calc">${lines.map(([l, v], i) => `<div><dt>${l}${i === 1 ? ' · ' + fmtTime(r.ms) : ''}</dt><dd class="${v < 0 ? 'cut' : i ? 'add' : ''}">${!i ? v : v < 0 ? '−' + -v : '+' + v}</dd></div>`).join('')}<div class="sum"><dt>Score</dt><dd>${total}</dd></div></dl>`;
+}
+
+// ---------------- me ----------------
+// Ranked results by level, from this browser's history (restore() keeps it complete).
+const ranked = () => Object.fromEntries(LEVELS.map((lv) => [lv, Object.values(hist()).map((d) => d[lv]).filter((r) => r && !r.practice)]));
+const clean = (l) => l.filter((r) => !r.mistakes && !r.hints).length;
+const TITLES = ['Rookie', 'Snoop', 'Lookout', 'Sleuth', 'Investigator', 'Detective', 'Sergeant', 'Inspector', 'Chief Inspector', 'Master Detective'];
+function badges() { // emoji, name, how to earn, progress, goal. Keep the number a multiple of four.
+  const by = ranked(), all = Object.values(by).flat(), { solved = 0, bestStreak: best = 0, totalPoints: xp = 0 } = S.me;
+  const day = Math.max(0, ...Object.values(hist()).map((d) => LEVELS.filter((lv) => d[lv] && !d[lv].practice).length));
+  return [
+    ['🔍', 'First case', 'Solve your first ranked case', solved, 1],
+    ['🗂️', 'Case files', 'Solve 25 cases', solved, 25],
+    ['🕵️', 'Private eye', 'Solve 100 cases', solved, 100],
+    ['🏛️', 'Hall of fame', 'Solve 365 cases', solved, 365],
+    ['📅', 'On the trail', 'Reach a 7-day streak', best, 7],
+    ['🌙', 'Night watch', 'Reach a 14-day streak', best, 14],
+    ['🔦', 'Stakeout', 'Reach a 30-day streak', best, 30],
+    ['🧱', 'Never off duty', 'Reach a 100-day streak', best, 100],
+    ['💎', 'Sharp mind', 'Solve 5 cases first try, without hints', clean(all), 5],
+    ['🧠', 'Mastermind', 'Solve 25 cases first try, without hints', clean(all), 25],
+    ['⚡', 'Quick thinker', 'Solve any case in under 2 minutes', all.some((r) => r.ms < 120000) ? 1 : 0, 1],
+    ['🐆', 'Hot pursuit', 'Solve a Hard case in under 8 minutes', by.hard.some((r) => r.ms < 480000) ? 1 : 0, 1],
+    ['🔩', 'Tough cookie', 'Solve 10 Hard cases first try, without hints', clean(by.hard), 10],
+    ['🏔️', 'Hard case', 'Solve 25 Hard cases', by.hard.length, 25],
+    ['🎪', 'Full docket', 'Solve all three cases in one day', day, 3],
+    ['🚀', 'Top brass', 'Reach level 10', levelOf(xp), 10],
+  ];
+}
+const earned = () => badges().filter((b) => b[3] >= b[4]);
+function me() {
+  const by = ranked(), all = Object.values(by).flat(), H = hist(), box = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  return mePage(S, {
+    badges: badges(), seenKey: 'purr:myst:badges:' + S.me.uid, ranks: TITLES, mark: '🔍', go, howTo, switched,
+    played: (k) => Object.values(H[k] || {}).some((r) => !r.practice),
+    stats: box(S.me.solved || 0, 'Cases solved') + box((S.me.totalPoints || 0).toLocaleString(), 'Total points') + box(clean(all), 'First try, no hints') + box(all.length ? fmtTime(all.reduce((t, r) => t + r.ms, 0) / all.length) : '–', 'Average solve time')
+      + `</div><div class="stats lvs">${LEVELS.map((lv) => `<div class="stat ${lv}"><span>${M.MYSTERY_LEVELS[lv].name}</span><b>${by[lv].length}</b><span>${by[lv].length ? 'best ' + fmtTime(Math.min(...by[lv].map((r) => r.ms))) : 'none yet'}</span></div>`).join('')}`,
+    note: sinceText(S.me) + 'Only ranked cases count here, not practice. Tap a badge for details.',
+    petNote: '<p class="sub">Your pet is the same in Petdoku.</p>',
+  });
 }
 
 // ---------------- game ----------------
@@ -445,12 +490,14 @@ async function submit() {
   localStorage.removeItem(gameKey(date, lv));
   const ms = Math.round(G.ms), r = M.scoreMystery(lv, { ms, mistakes: G.mistakes, hints: G.hints });
   const rec = { ...r, ms, mistakes: G.mistakes, hints: G.hints, level: G.level, practice: G.practice }, solved = G, t0 = performance.now();
+  const had = new Set(earned().map((b) => b[1]));
   saveRec(date, lv, rec);
   if (!rec.practice) {
     const sending = send(date, lv, rec).catch((e) => toast(e.message === 'already' ? 'Already ranked for this case' : 'Not sent yet. Open the game online today to rank it.', 5000));
     await Promise.race([sending, new Promise((ok) => setTimeout(ok, 5000))]);
   }
-  setTimeout(() => { if (G !== solved && inGame()) return; $('.solved-tag')?.remove(); resultSheet(date, lv, rec, false, p); }, Math.max(0, 1600 - (performance.now() - t0)));
+  const fresh = earned().filter((b) => !had.has(b[1]));
+  setTimeout(() => { if (G !== solved && inGame()) return; $('.solved-tag')?.remove(); resultSheet(date, lv, rec, false, p, fresh); }, Math.max(0, 1600 - (performance.now() - t0)));
 }
 
 // Every pet wobbles, not only the wrong ones: which pet is wrong is never given away for free.
@@ -485,13 +532,13 @@ function reveal() {
 
 // ---------------- result + share ----------------
 const STARS = ['', '1 star: 3 or more wrong answers or hints', '2 stars: 1 or 2 wrong answers or hints', '3 stars: no wrong answers and no hints'];
-async function resultSheet(date, lv, d, fromHome, p) {
+async function resultSheet(date, lv, d, fromHome, p, fresh = []) {
   const ranked = !d.practice;
   const s = sheet(`<div class="win"><div id="tf">${pet(S.me.avatar || 0, 'win-cat')}</div><h2>${fromHome ? 'Already solved' : 'Case closed!'}</h2>
       <div class="stars">${[1, 2, 3].map((n) => ico(I.star, `class="${n <= d.stars ? 'on' : ''}" style="animation-delay:${n * 120}ms"`)).join('')}</div><p class="starnote">${STARS[d.stars]}</p>
       <p class="sub">${lvName(lv)} · Case ${d.level} · ${fmtDate(date)}${ranked ? '' : ' · practice'}</p>
       <div class="facts"><div><b>${d.score}</b><span>points</span></div><div><b>${fmtTime(d.ms)}</b><span>solve time</span></div><div><b>${d.mistakes}</b><span>${d.mistakes === 1 ? 'wrong answer' : 'wrong answers'}</span></div></div>
-      ${calcHtml(lv, d)}<p class="sub" id="rk">${ranked ? 'Checking your rank…' : ''}</p>
+      ${calcHtml(lv, d)}<p class="sub" id="rk">${ranked ? 'Checking your rank…' : ''}</p>${unlocked(fresh)}
       <div class="acts"><button class="btn" data-share>${SHARE_ICO}Share result</button>${ranked ? '<button class="btn ghost" data-lb>See leaderboard</button>' : ''}<button class="btn ghost" data-close data-home>Done</button></div></div>`, () => { if (G?.done) go(S.tab); });
   s.addEventListener('click', (e) => {
     if (e.target.closest('[data-share]')) shareSheet(shareText(date, lv, d));

@@ -52,6 +52,7 @@ banner says it is coming soon and collects hearts from all players.)
 - Tap a clue to select a pet, tap a square for a note, double tap to place. Tap a placed pet and then Remove to take it off. Undo covers every change.
 - Place all pets, then submit. A wrong answer costs 75 points and does not say which pet is wrong. A hint shows the next logical step, or points out a misplaced pet, and costs 75. Base 300 / 550 / 800 plus up to 200 for speed, never below 50. Give up shows the answer without points and ends that case for the day.
 - Same username as Petdoku, but its own streak, points and All-time list.
+- The Me page shows a detective level, 16 badges and stats per level. Tap a player on the All-time list, or Compare in an opened leaderboard row, for a head-to-head of the last 30 days.
 - Every board has one solution and can be solved by logic. `npm run build:mystery` builds `public/mystery.json`; `npm test` checks all 1,095 boards.
 
 ## Run locally

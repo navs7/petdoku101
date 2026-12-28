@@ -24,6 +24,9 @@ eq('14 days ending today', [r.days.length, r.days[13]], [14, TODAY]);
 eq('points per day', r.a.ys[13], 500);
 eq('no shared boards: nothing to average', h2h(me, [], '2026-12-01', TODAY).a.ms, null);
 
+const LV = [['easy', 'Easy'], ['hard', 'Hard']], my = h2h([e('2026-12-18', 'easy', 1), e('2026-12-18', 'hard', 9)], [e('2026-12-18', 'easy', 2), e('2026-12-18', 'hard', 3)], '2026-12-01', TODAY, LV);
+eq('Mystery levels are counted by their own names', my.byGame, [{ l: 'Easy', you: 1, them: 0, tie: 0 }, { l: 'Hard', you: 0, them: 1, tie: 0 }]);
+
 eq('dir: higher is better', [dir(5, 3, 1), dir(3, 5, 1), dir(4, 4, 1)], [1, 2, 0]);
 eq('dir: lower is better', [dir(3, 5, -1), dir(5, 3, -1)], [1, 2]);
 eq('dir: unknown value', dir(null, 3, 1), 0);

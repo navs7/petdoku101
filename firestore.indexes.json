@@ -2,9 +2,17 @@
   { "collectionGroup": "entries", "queryScope": "COLLECTION_GROUP", "fields": [
     { "fieldPath": "uid", "order": "ASCENDING" },
     { "fieldPath": "date", "order": "ASCENDING" }
+  ] },
+  { "collectionGroup": "solves", "queryScope": "COLLECTION_GROUP", "fields": [
+    { "fieldPath": "uid", "order": "ASCENDING" },
+    { "fieldPath": "date", "order": "ASCENDING" }
   ] }
 ], "fieldOverrides": [
   { "collectionGroup": "entries", "fieldPath": "uid", "indexes": [
+    { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" },
+    { "order": "ASCENDING", "queryScope": "COLLECTION" }
+  ] },
+  { "collectionGroup": "solves", "fieldPath": "uid", "indexes": [
     { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" },
     { "order": "ASCENDING", "queryScope": "COLLECTION" }
   ] }

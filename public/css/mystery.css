@@ -1,13 +1,12 @@
 /* Petdoku Mystery only. Tokens, buttons, sheets, rows and calendar come from app.css. */
-.nav.three { grid-template-columns: repeat(3, 1fr); }
 .brand { font-size: 1.3rem; }
 /* Own colours, so this does not look like Petdoku. The id outranks app.css's seasonal colours on purpose:
    in season only the pets' accessories and the decorations change here. */
 #mystery { --paper: #E2E7EE; --paper2: #D0D8E3; --card: #F8FAFC; --ink: #1A2236; --ink2: #50597A; --line: #C2CBDA; --accent: #A3283B; --accent-d: #76192A; --accent-ink: #fff; --accent-soft: #F1D6DA; --sage: #3F7F5A; --sage-soft: #D3E6DA; --berry: #C8394B; --gold: #E9A93A; }
 @media (prefers-color-scheme: dark) {
-  #mystery:not([data-theme="light"]) { --paper: #10172A; --paper2: #0B1120; --card: #1D2842; --ink: #EEF1F8; --ink2: #A9B4CC; --line: #35425F; --accent: #F0BE4A; --accent-d: #B0821E; --accent-ink: #231A05; --accent-soft: #463A1D; --sage-soft: #22423A; --berry: #EF6A7A; }
+  #mystery:not([data-theme="light"]) { --paper: #10172A; --paper2: #0B1120; --card: #1D2842; --ink: #EEF1F8; --ink2: #A9B4CC; --line: #35425F; --accent: #F0BE4A; --accent-d: #B0821E; --accent-ink: #231A05; --accent-soft: #463A1D; --sage: #6FBF8F; --sage-soft: #22423A; --berry: #EF6A7A; }
 }
-#mystery[data-theme="dark"] { --paper: #10172A; --paper2: #0B1120; --card: #1D2842; --ink: #EEF1F8; --ink2: #A9B4CC; --line: #35425F; --accent: #F0BE4A; --accent-d: #B0821E; --accent-ink: #231A05; --accent-soft: #463A1D; --sage-soft: #22423A; --berry: #EF6A7A; }
+#mystery[data-theme="dark"] { --paper: #10172A; --paper2: #0B1120; --card: #1D2842; --ink: #EEF1F8; --ink2: #A9B4CC; --line: #35425F; --accent: #F0BE4A; --accent-d: #B0821E; --accent-ink: #231A05; --accent-soft: #463A1D; --sage: #6FBF8F; --sage-soft: #22423A; --berry: #EF6A7A; }
 
 /* home, top: the house at night, the same in light and dark */
 .night { --card: #22304F; --ink: #F3F1E6; --ink2: #B4BFD8; --line: #3A4A6E; --accent-soft: #463A1D; position: relative; overflow: hidden; margin: calc(-16px - env(safe-area-inset-top)) -16px 18px; padding: calc(env(safe-area-inset-top) + 16px) 16px 0; color: var(--ink);
@@ -48,6 +47,19 @@
 .stamp.open { border-color: #A3283B; color: #A3283B; }
 .links { display: flex; justify-content: center; gap: 24px; margin-top: 14px; }
 .links a { color: inherit; }
+
+/* Me: the player's card is a detective's badge pinned on the night, the badges are evidence tags */
+#mystery .hero { --card: #FFFDF6; --line: #3A4A6E; --accent: #F6CF6B; --accent-ink: #231A05; position: relative; margin: 2px 0 18px; padding: 30px 16px 22px; border-radius: 6px 6px 14px 14px; background: radial-gradient(circle at 92% 118%, rgba(246,207,107,.22), transparent 46%), #131D36; color: #F3F1E6; }
+#mystery .hero::before { content: 'DETECTIVE'; position: absolute; left: 0; right: 0; top: 0; padding: 4px 16px; border-radius: 6px 6px 0 0; background: #F6CF6B; color: #231A05; font: 800 .72rem/1.3 var(--display); letter-spacing: .2em; }
+#mystery .hero h1 { overflow-wrap: anywhere; } #mystery .hero .rank { color: #F6CF6B; } #mystery .hero .sub { color: #B4BFD8; }
+#mystery .bdg { border-radius: 4px 4px 12px 12px; padding-top: 16px; }
+#mystery .bdg::before { content: ''; position: absolute; top: 5px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink2); }
+.stats.lvs { grid-template-columns: repeat(3, 1fr); }
+.lvs .stat { padding: 15px 12px 10px; border-radius: 12px; background: linear-gradient(var(--f, #EFD79C) 5px, var(--card) 0); } .lvs .moderate { --f: #E5B673; } .lvs .hard { --f: #DC8F78; }
+.lvs .stat b { font-size: 1.5rem; } .lvs .stat span { display: block; font-size: .78rem; }
+/* Compare: three levels, and the accent as text (its dark shade is too dim here at night) */
+.games { grid-template-columns: repeat(3, 1fr); }
+#mystery :is(.lvc, .verdict.a span, .cl span.w.a, .big .a, .cw .a, .gt .a, .readout .a) { color: var(--accent); }
 
 /* The game fills the screen: board on top, clues scroll in the space left, tools at the bottom. */
 .play.myst { height: 100dvh; min-height: 520px; gap: 6px; padding-top: calc(env(safe-area-inset-top) + 6px); padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
@@ -90,10 +102,10 @@
 .cards2 { flex: 1; min-height: 96px; overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 6px; align-content: start; padding: 3px; overscroll-behavior: contain; }
 .cards2[hidden] { display: none; }
 .clue { display: block; height: 100%; text-align: left; padding: 4px 6px 5px; border-radius: 11px; background: var(--card); box-shadow: 0 0 0 1.5px var(--line); font-size: .75rem; line-height: 1.18; }
-.who { display: flex; align-items: center; gap: 3px; margin-bottom: 1px; }
-.who .cat { width: 24px; height: 24px; flex: none; }
-.who b { font: 800 .82rem/1 var(--display); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.who u { margin-left: auto; flex: none; min-width: 17px; padding: 3px 3px; border-radius: 5px; text-align: center; text-decoration: none; font: 800 .7rem/1 var(--body); background: #1F6FD6; color: #fff; }
+.clue .who { display: flex; align-items: center; gap: 3px; margin-bottom: 1px; }
+.clue .who .cat { width: 24px; height: 24px; flex: none; }
+.clue .who b { font: 800 .82rem/1 var(--display); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.clue .who u { margin-left: auto; flex: none; min-width: 17px; padding: 3px 3px; border-radius: 5px; text-align: center; text-decoration: none; font: 800 .7rem/1 var(--body); background: #1F6FD6; color: #fff; }
 .clue.in { background: var(--sage-soft); } .clue.in .who u { background: #23793A; }
 .clue.own { background: color-mix(in oklab, var(--gold) 26%, var(--card)); }
 .clue.clash { background: color-mix(in oklab, var(--berry) 20%, var(--card)); box-shadow: 0 0 0 2px var(--berry); }

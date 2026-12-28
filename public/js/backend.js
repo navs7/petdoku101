@@ -88,6 +88,8 @@ function localBackend(game) {
       return out;
     },
     async season() { return Object.values(users()).filter((u) => !game.stats || own()[u.uid]).map((u) => cleanUser(withStats(u))).sort((a, b) => b.totalPoints - a.totalPoints).slice(0, 50); },
+    async hearts() { return ls.get('purr:hearts', 0); },
+    async addHearts(n) { ls.set('purr:hearts', ls.get('purr:hearts', 0) + n); },
     async signOut() { ls.set('purr:me', null); me = null; },
   };
 }
@@ -215,6 +217,9 @@ async function firebaseBackend(game) {
       const who = new Map((await profiles(docs.map((d) => d.id))).map((u) => [u.uid, u])); // the stats hold no names
       return docs.filter((d) => who.has(d.id)).map((d) => { const { uid: k, username, avatar } = who.get(d.id); return cleanUser({ ...d.data(), uid: k, username, avatar }); });
     },
+    // The shared heart counter of the "coming soon" banner. The rules accept 1 to 500 hearts a write.
+    async hearts() { return int((await F.getDoc(F.doc(db, 'counters', 'mysteryHearts'))).data()?.count, 0, 1e12); },
+    async addHearts(n) { await F.setDoc(F.doc(db, 'counters', 'mysteryHearts'), { count: F.increment(n) }, { merge: true }); },
     async signOut() { await A.signOut(auth); },
     // Google sign-up: link keeps the uid (and so the profile); signIn returns to an existing player on a fresh browser.
     linked() { return auth.currentUser?.providerData.find((p) => p.providerId === 'google.com')?.email || null; },

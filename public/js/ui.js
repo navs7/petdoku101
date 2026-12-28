@@ -91,6 +91,12 @@ export function sheet(html, onClose) {
   return el;
 }
 
+// Petdoku Mystery opens at this moment. Before it, Petdoku's banner says "coming soon" and /mystery sends visitors back.
+// Local and preview-channel pages are always open; there, ?launch=soon or ?launch=live picks the banner.
+const MYSTERY_LAUNCH = Date.parse('2027-01-01T06:00:00+05:30');
+export const TEST_HOST = /^(localhost|127\.0\.0\.1)$|--/.test(location.hostname);
+export const launched = () => { const v = TEST_HOST && new URLSearchParams(location.search).get('launch'); return v ? v === 'live' : Date.now() >= MYSTERY_LAUNCH; };
+
 // Theme: 'light' or 'dark' once the player has chosen one (purr:theme); until then the phone's own setting decides.
 export const darkNow = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
 export function applyTheme(t) {

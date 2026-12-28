@@ -4,7 +4,7 @@ import { levelFor, dateKey, parseKey, addDays, fmtTime } from './puzzle.js';
 import { pet, mountSprite, ANIMALS } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { createBackend, MYSTERY, ls } from './backend.js';
-import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides } from './ui.js';
+import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, TEST_HOST } from './ui.js';
 import * as M from './mystery-rules.js';
 import { furniture, pieceArt, FLOORS, labelCell } from './mystery-art.js';
 
@@ -530,4 +530,4 @@ const HOW = [
 const howTo = () => slides(HOW, 'purr:myst:seenHowTo');
 
 if (DEMO) window.__game = () => G; // for testing in demo mode only
-boot();
+if (TEST_HOST || launched()) boot(); else location.replace('/');

@@ -73,7 +73,6 @@ p { margin: 0; text-wrap: pretty; }
 .mode { position: relative; overflow: hidden; border-radius: 26px; padding: 18px 18px 16px; text-align: left; width: 100%; display: block; box-shadow: var(--shadow); transition: transform .15s var(--ease); min-height: 204px; }
 .mode:active { transform: scale(.985); }
 .mode.level { background: var(--accent-soft); } .mode.time { background: var(--sage-soft); }
-.mode.mystery { display: block; color: inherit; text-decoration: none; background: color-mix(in oklab, #6D9BD1 26%, var(--card)); }
 .mode .tag { font: 700 .75rem var(--body); letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
 .mode h2 { font-size: 1.65rem; font-weight: 800; margin: 4px 0 2px; }
 .mode p { color: var(--ink2); font-size: .92rem; max-width: 17ch; }
@@ -369,6 +368,26 @@ p { margin: 0; text-wrap: pretty; }
 /* share sheet: the message as it will be pasted, and whether it was copied */
 .sharebox { margin: 10px 0 2px; padding: 14px; border-radius: 16px; background: var(--card); box-shadow: 0 0 0 1.5px var(--line); font: 500 .9rem/1.5 var(--body); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; max-height: 38dvh; overflow: auto; }
 .copynote.ok { color: var(--sage); font-weight: 700; }
+
+/* ---------- Petdoku Mystery banner on Home: that game's night colours, the same in light and dark ---------- */
+.mb { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 66px; margin-bottom: 14px; padding: 8px 12px 8px 10px; border-radius: 18px; background: #131D36; color: #C6CFE4; text-decoration: none; box-shadow: var(--shadow); }
+.mbwin { position: relative; flex: none; width: 52px; height: 50px; overflow: hidden; border: 3px solid #0A1020; border-radius: 6px 6px 2px 2px; background: #F6CF6B; }
+.mbwin .cat { position: absolute; width: 30px; bottom: -6px; left: -2px; } .mbwin .cat + .cat { left: auto; right: -3px; bottom: -5px; }
+.mb.soon .mbwin .cat { filter: brightness(0); opacity: .82; animation: peek 5s ease-in-out infinite; } .mb.soon .mbwin .cat + .cat { animation-delay: -2.2s; }
+@keyframes peek { 0%, 55%, 100% { transform: none; } 70%, 85% { transform: translateY(-5px) rotate(-3deg); } }
+.mbtext { flex: 1; min-width: 0; font-size: .82rem; line-height: 1.3; } .mbtext b { display: block; font: 800 .92rem/1.2 var(--display); color: #F6CF6B; text-wrap: balance; }
+@media (max-width: 379px) { .mbwin { display: none; } .mb { padding-left: 16px; } }
+.heart { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 46px; height: 46px; padding: 0 11px; border-radius: 99px; background: #2C3A5E; color: #F3F1E6; box-shadow: 0 0 0 1.5px #46578A; -webkit-user-select: none; user-select: none; }
+.heart:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.heart svg { display: block; width: 24px; height: 24px; fill: #FF5A6E; } .heart span svg { animation: beat 1.8s ease-in-out infinite; }
+.heart b { font: 800 1.05rem/1 var(--display); font-variant-numeric: tabular-nums; } .heart b:empty { display: none; }
+.heart .fly { position: absolute; left: 11px; top: 11px; pointer-events: none; will-change: transform, opacity; }
+@keyframes beat { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.13); } 24% { transform: scale(1); } 32% { transform: scale(1.07); } }
+.mb.live { transition: transform .15s var(--ease); } .mb.live:active { transform: scale(.985); }
+.mb.live:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.mbgo { flex: none; padding: 10px 15px; border-radius: 8px; background: #F6CF6B; color: #231A05; font-weight: 700; font-size: .92rem; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .mb .cat, .heart svg { animation: none !important; } }
 
 /* ---------- seasonal themes (season.js sets data-season on <html>) ---------- */
 /* Same weight as the dark-mode block above, so these win by coming later. Board colours never change. */

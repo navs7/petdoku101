@@ -147,6 +147,19 @@ await badSolve("someone else's username", {}, 'moderate', { name: 'alice' });
 await expect(D, 'mystery: unknown level', 'u2', [create(solveRef('u2', 'insane'), solve('u2', 'bob', 'easy', { set: { diff: 'insane' } }))]);
 await badSolve('last month', {}, 'moderate', { date: day(-30) });
 
+// ---- heart counter: sent as an increment, as the app does ----
+const hearts = (by, id = 'mysteryHearts') => ({ update: { name: `${ROOT}/counters/${id}`, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'count', increment: val(by) }] });
+await expect(D, 'hearts: first write above 500', 'u1', [hearts(501)]);
+await expect(A, 'hearts: first write creates the counter', 'u1', [hearts(1)]);
+await expect(A, 'hearts: another player adds 500', 'u2', [hearts(500)]);
+await expect(D, 'hearts: 501 in one write', 'u2', [hearts(501)]);
+await expect(D, 'hearts: adding nothing', 'u2', [hearts(0)]);
+await expect(D, 'hearts: taking away', 'u2', [hearts(-1)]);
+await expect(D, 'hearts: a fraction', 'u2', [hearts(1.5)]);
+await expect(D, 'hearts: extra field', 'u2', [update('counters/mysteryHearts', { count: 502, note: 'x' })]);
+await expect(D, 'hearts: another counter', 'u2', [hearts(1, 'other')]);
+await expect(D, 'hearts: delete', 'u2', [{ delete: `${ROOT}/counters/mysteryHearts` }]);
+
 // ---- nothing can be changed or removed afterwards ----
 await expect(D, 'edit a result', 'u1', [update(`days/${TODAY}_level_easy/entries/u1`, { score: 500 })]);
 await expect(D, 'delete a result', 'u1', [{ delete: `${ROOT}/days/${TODAY}_level_easy/entries/u1` }]);

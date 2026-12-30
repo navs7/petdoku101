@@ -5,8 +5,9 @@ import { nextHint, applyHint, unitCells } from './hints.js';
 import { createBackend, ls } from './backend.js';
 import { $, app, esc, ico, I, $$, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched } from './ui.js';
 import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champions } from './champs.js';
-import { periodOf } from './periods.js';
-import { compare, mePage, linkGoogle, levelOf, unlocked, sinceText, forgetEntries } from './stats.js';
+import { periodOf, seasonBadges } from './periods.js';
+import { isMissing, addResults } from './compare.js';
+import { compare, mePage, linkGoogle, levelOf, unlocked, forgetEntries, seasonRecap, SEASON_SLIDE } from './stats.js';
 
 // ---------------- state ----------------
 const S = {
@@ -21,13 +22,14 @@ const saveHist = (h) => ls.set('purr:hist:' + (S.me?.uid || ''), h);
 const switched = async (p) => { S.me = p; await restoreHist(); go('home'); }; // to the Google account's own player
 // Until this date (the player's local date) the result sheet asks players who have not linked Google to do so.
 const SAVE_PROMO_END = '2026-12-09';
-// After a Google sign-in on a fresh browser: rebuild the local results history from the player's ranked results.
-async function restoreHist() {
+// Adds the player's ranked results from the server to this browser's history: after a Google sign-in, and at a start
+// where this browser holds fewer than the server counted (played on another device). `quiet`: the player did not ask.
+async function restoreHist(quiet) {
   try {
-    const h = hist();
-    for (const { date, game, rec } of await S.be.history()) { const d = (h[date] ||= {}); d[game] ||= rec; }
-    saveHist(h); localStorage.removeItem('purr:restore');
-  } catch { toast('Signed in, but past results could not be loaded'); }
+    const got = await S.be.history();
+    saveHist(addResults(hist(), got)); // history read after the wait: another tab may have added a result
+    localStorage.removeItem('purr:restore');
+  } catch (e) { if (quiet) console.warn('Past results could not be loaded', e); else toast('Signed in, but past results could not be loaded'); }
 }
 // Send one ranked result. `sent` on the history record stops it being sent again.
 const inFlight = new Set(); // so resend leaves alone a result that is being sent right now
@@ -124,7 +126,8 @@ async function boot() {
       <button class="btn block" onclick="location.reload()">Retry</button></main>`;
     return;
   }
-  if (S.me && (S.be.back === 'in' || ls.get('purr:restore') === S.me.uid)) await restoreHist(); // back from a Google redirect sign-in, or signed in on /mystery
+  const back = S.me && (S.be.back === 'in' || ls.get('purr:restore') === S.me.uid); // from a Google redirect sign-in, or signed in on /mystery
+  if (back || (S.me && S.be.history && isMissing(hist(), S.me.solved))) await restoreHist(!back); // the demo backend has no history()
   S.me ? go('home') : welcome();
   if (S.be.back === 'link') toast('Progress saved to your Google account');
   else if (S.be.back === 'in' && !S.me) toast(NO_PLAYER, 6000);
@@ -262,7 +265,7 @@ function home() {
       <footer class="more">Like Petdoku? <a href="https://navs-app-studio.web.app/" target="_blank" rel="noopener">More apps from the developer</a></footer>`,
     bind(el) {
       bindHeart(el);
-      champions($('#champs', el), { be: S.be, today: t, me: S.me.uid, id: 'pet', games: RANK_GAMES, min: rankMin() });
+      champions($('#champs', el), { be: S.be, today: t, me: S.me.uid, id: 'pet', games: RANK_GAMES, min: rankMin(), recap: (p) => seasonRecap(myRows(), p, KIT) });
       $('#theme', el).addEventListener('click', (e) => toggleTheme(e.currentTarget));
       el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys
         const sh = e.target.closest?.('[data-share-mode]');
@@ -476,12 +479,17 @@ function myGames() {
   const by = { easy: [], moderate: [], hard: [], time: [] };
   for (const [date, day] of Object.entries(hist())) for (const [k, r] of Object.entries(day)) {
     if (!r || r.practice) continue;
-    by[k === 'time' ? 'time' : k === 'level' ? r.diff || legacyDiff(date) : k.slice(6)]?.push(r);
+    const game = k === 'time' ? 'time' : k === 'level' ? r.diff || legacyDiff(date) : k.slice(6);
+    by[game]?.push({ ...r, date, game });
   }
   return by;
 }
+const myRows = () => Object.values(myGames()).flat();
+// This game's words on the Me page and in the season recap.
+const KIT = { brand: 'Petdoku', url: location.origin + '/', games: [...LEVELS.map((k) => [k, DIFFS[k].name]), ['time', 'Time']], clean: 'Spotless', wrong: 'Wrong pets',
+  goals: { days: 'Solve on 20 days', clean: '10 spotless solves (no wrong pets, no hints)', hard: 'Solve 5 Hard boards' }, guide: 'Rules, hints, scoring and seasons' };
 const RANKS = ['Pet Pal', 'Sniffer', 'Tracker', 'Puzzler', 'Whisker Pro', 'Pawster', 'Brain Cat', 'Grand Pet', 'Legend', 'Pet Master'];
-function badgeList(u, by, H) {
+function badgeList(u, by, H) { // keep the number a multiple of four
   const all = Object.values(by).flat(), perfect = all.filter((r) => !r.mistakes && !r.hints).length;
   const stars = all.reduce((t, r) => t + (r.stars || 0), 0), solved = u.solved || 0, best = u.bestStreak || 0, xp = u.totalPoints || 0;
   const fullDay = Math.max(0, ...Object.values(H).map((d) => Object.values(d).filter((r) => r && !r.practice).length));
@@ -507,20 +515,16 @@ function badgeList(u, by, H) {
     ['🌠', 'Constellation', 'Earn 300 stars', stars, 300],
     ['💰', 'Point hoarder', 'Reach 25,000 points', xp, 25000],
     ['🚀', 'Pet master', 'Reach level 10', levelOf(xp), 10],
+    ...seasonBadges(all, 'puzzle'),
   ];
 }
 // Badges earned right now, as [emoji, name, rule, progress, goal] rows (checkWin compares before and after a solve).
 const earnedBadges = () => badgeList(S.me, myGames(), hist()).filter((b) => b[3] >= b[4]);
 function me() {
-  const by = myGames(), all = Object.values(by).flat(), H = hist();
-  const perfect = all.filter((r) => !r.mistakes && !r.hints).length;
-  const avg = all.length ? fmtTime(all.reduce((t, r) => t + r.ms, 0) / all.length) : '–';
+  const by = myGames(), H = hist();
   return mePage(S, {
-    badges: badgeList(S.me, by, H), seenKey: 'purr:badges:' + S.me.uid, ranks: RANKS, mark: '🐾', go, howTo, switched,
+    badges: badgeList(S.me, by, H), seenKey: 'purr:badges:' + S.me.uid, ranks: RANKS, rows: Object.values(by).flat(), mark: '🐾', kit: KIT, go, howTo, switched,
     played: (k) => Object.values(H[k] || {}).filter(Boolean).length,
-    stats: `<div class="stat"><b>${S.me.solved || 0}</b><span>Puzzles solved</span></div><div class="stat"><b>${(S.me.totalPoints || 0).toLocaleString()}</b><span>Total points</span></div>
-        <div class="stat"><b>${perfect}</b><span>Spotless solves</span></div><div class="stat"><b>${avg}</b><span>Average solve time</span></div>`,
-    note: sinceText(S.me) + 'Spotless means no wrong pets and no hints. Badges use ranked games saved on this device. Tap a badge for details.',
   });
 }
 
@@ -957,6 +961,7 @@ const HOW = [
       for (let i = 0; i < 16; i++) if (i !== p && (((i / 4) | 0) === 0 || i % 4 === 1 || DEMO.reg[i] === DEMO.reg[p] || (Math.abs(((i / 4) | 0) - 0) <= 1 && Math.abs((i % 4) - 1) <= 1))) ruled.push(i);
       return mini({ pets: [p], ruled, out: ruled });
     } },
+  SEASON_SLIDE,
   { t: 'Keep your progress', p: 'Your streak and results are stored in this browser, so clearing its site data would wipe them. Open the <b>Me</b> tab and tap <b>Sign in with Google</b> to keep them. On a new phone or after a clear, tap <b>Already played? Sign in with Google</b> on the first screen to get your results back. Open Petdoku in Chrome or Safari: Google sign-in does not work inside other apps.',
     art: () => `<div class="modes2"><div class="m level">${pet(S.me?.avatar || 0)}<b>Progress saved</b><span>with Google</span></div></div>` },
 ];

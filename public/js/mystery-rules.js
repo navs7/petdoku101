@@ -258,7 +258,6 @@ export function scoreMystery(level, { ms, mistakes, hints }) {
   return { score, sortKey: (2000 - score) * 1e6 + Math.min(ms, 999999), stars: slips === 0 ? 3 : slips <= 2 ? 2 : 1 };
 }
 // Restoring results. h: this browser's history { date: { level: result } }; list: the server's results.
-export const isMissing = (h, solved) => Object.values(h).flatMap(Object.values).filter((r) => !r.practice && r.sent).length < (solved || 0);
 // The server's copy wins, also over a practice result; everything else in h stays.
 export function mergeResults(h, list, levelFor) {
   for (const { date, game, score, sortKey, ms, mistakes, hints, stars } of list) (h[date] ||= {})[game] = { score, sortKey, ms, mistakes, hints, stars, level: levelFor(date), practice: false, sent: true };

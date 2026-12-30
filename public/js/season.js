@@ -7,7 +7,7 @@
 // is the shower on a solved board. Only applySeason and
 // celebrate use the DOM, so scripts can import this file.
 import { dressPets } from './pets.js';
-import { THEMES, seasonOn } from './periods.js';
+import { THEMES, seasonOn, seasonDay } from './periods.js';
 
 export const SEASONS = ['christmas', 'newyear', ...THEMES.map((t) => t.id)];
 
@@ -22,7 +22,10 @@ export function seasonFor(dateKey) {
 export function greeting(season, dateKey) {
   if (season === 'christmas') return 'Merry Christmas';
   const n = THEMES.findIndex((t) => t.id === season);
-  if (n >= 0) return `Season ${n + 1}: ${THEMES[n].name}`;
+  if (n >= 0) { // a season previewed out of its time has no days left to show
+    const on = seasonOn(dateKey);
+    return `Season ${n + 1}: ${THEMES[n].name}${on?.theme.id === season ? ', ' + seasonDay(on, dateKey).left : ''}`;
+  }
   if (season !== 'newyear') return '';
   const year = +dateKey.slice(0, 4);
   return `Happy New Year ${+dateKey.slice(5, 7) > 6 ? year + 1 : year}`; // in December it is the coming year

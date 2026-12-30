@@ -65,7 +65,7 @@ export function sheet(html, onClose) {
   // A sheet opens over the button that was just tapped, so the second tap of a double tap must not press what is now there.
   const born = performance.now();
   el.addEventListener('click', (e) => { if (performance.now() - born < 400) e.stopImmediatePropagation(); }, true);
-  el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
+  el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) end(calm ? 0 : 320); });
   // Swipe down to close: a drag that starts on the handle, or anywhere while the sheet is scrolled to the top, moves the sheet with the finger.
   const sh = el.firstElementChild; let y0 = null, dy = 0, t0 = 0, onGrab = false, drag = false;
   const settle = (to, ms) => { sh.style.transition = `transform ${ms}ms var(--ease)`; sh.style.transform = to; };
@@ -80,13 +80,21 @@ export function sheet(html, onClose) {
     if (!drag) { y0 = null; return; }
     const flick = dy / Math.max(1, Date.now() - t0) > 0.6; // px per ms
     y0 = null; drag = false;
-    if (!cancel && (dy > 120 || (flick && dy > 40))) { settle('translateY(100%)', 200); setTimeout(() => el.remove(), 200); } else settle('translateY(0)', 250);
+    if (!cancel && (dy > 120 || (flick && dy > 40))) end(200); else { dy = 0; settle('translateY(0)', 250); }
   };
   sh.addEventListener('touchend', () => release(false));
   sh.addEventListener('touchcancel', () => release(true));
-  const layer = addLayer(() => el.remove());
+  // The player closing it (tap outside, Close, back, swipe) slides it down over `ms`. Code calls remove(), which is instant,
+  // because it opens something else next.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const layer = addLayer(() => end(calm ? 0 : 320));
   const drop = el.remove.bind(el); let gone = false;
-  el.remove = () => { if (gone) return; gone = true; drop(); removeLayer(layer); onClose?.(); };
+  const end = (ms) => {
+    if (gone) return; gone = true;
+    if (ms) { el.classList.add('closing'); sh.style.animation = 'none'; settle(`translateY(${dy + innerHeight - sh.getBoundingClientRect().top}px)`, ms); sh.style.transitionTimingFunction = 'cubic-bezier(.4, 0, .6, 1)'; setTimeout(drop, ms); } else drop();
+    removeLayer(layer); onClose?.();
+  };
+  el.remove = () => end(0);
   document.body.append(el);
   return el;
 }

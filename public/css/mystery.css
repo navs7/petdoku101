@@ -54,9 +54,7 @@
 #mystery .hero h1 { overflow-wrap: anywhere; } #mystery .hero .rank { color: #F6CF6B; } #mystery .hero .sub { color: #B4BFD8; }
 #mystery .bdg { border-radius: 4px 4px 12px 12px; padding-top: 16px; }
 #mystery .bdg::before { content: ''; position: absolute; top: 5px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink2); }
-.stats.lvs { grid-template-columns: repeat(3, 1fr); }
-.lvs .stat { padding: 15px 12px 10px; border-radius: 12px; background: linear-gradient(var(--f, #EFD79C) 5px, var(--card) 0); } .lvs .moderate { --f: #E5B673; } .lvs .hard { --f: #DC8F78; }
-.lvs .stat b { font-size: 1.5rem; } .lvs .stat span { display: block; font-size: .78rem; }
+#mystery :is(.seacard, .guide) { border-radius: 6px 6px 14px 14px; }
 /* Compare: three levels, and the accent as text (its dark shade is too dim here at night) */
 .games { grid-template-columns: repeat(3, 1fr); }
 #mystery :is(.lvc, .verdict.a span, .cl span.w.a, .big .a, .cw .a, .gt .a, .readout .a) { color: var(--accent); }

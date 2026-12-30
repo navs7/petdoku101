@@ -1,5 +1,5 @@
 // Checks the head-to-head maths (public/js/compare.js) with small hand-made players.
-import { h2h, dir, rel } from '../public/js/compare.js';
+import { h2h, dir, rel, isMissing, addResults } from '../public/js/compare.js';
 
 let failed = 0;
 const eq = (label, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) { failed++; console.log(`FAIL  ${label}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); } else console.log(`ok    ${label}`); };
@@ -34,6 +34,15 @@ eq('rel: higher is better, scaled to the better one', rel(50, 100, 1), [0.5, 1])
 eq('rel: lower is better (faster scores higher)', rel(30000, 60000, -1), [1, 0.5]);
 eq('rel: never below 0.12', rel(1, 1000, 1)[0], 0.12);
 eq('rel: unknown is mid-scale', rel(null, 5, 1), [0.5, 0.5]);
+
+// Petdoku: results played on another device are added to this browser's history
+const had = { d1: { time: { score: 1 }, level_easy: { score: 2, practice: true } }, d2: { time: { score: 3 } } };
+const list = [['d1', 'time', 10], ['d1', 'level_easy', 20], ['d3', 'time', 30]].map(([date, game, score]) => ({ date, game, rec: { score, practice: false } }));
+eq('missing: old records without `sent`', isMissing(had, 1), true);
+const now = addResults(had, list);
+eq('add: own ranked result stays, practice gives way, new day is added', [now.d1.time.score, now.d1.level_easy.score, now.d3.time.score], [1, 20, 30]);
+eq('add: a result the server does not have is not marked as sent', now.d2.time.sent, undefined);
+eq('missing: nothing more to fetch afterwards', isMissing(now, 3), false);
 
 console.log(failed ? `\n${failed} failed` : '\nall compare checks passed');
 process.exit(failed ? 1 : 0);

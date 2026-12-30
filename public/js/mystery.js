@@ -5,9 +5,10 @@ import { pet, mountSprite, ANIMALS } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { createBackend, MYSTERY, ls } from './backend.js';
 import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, TEST_HOST } from './ui.js';
-import { compare, mePage, linkGoogle, unlocked, levelOf, sinceText, forgetEntries } from './stats.js';
+import { compare, mePage, linkGoogle, unlocked, levelOf, forgetEntries, seasonRecap, SEASON_SLIDE } from './stats.js';
 import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champions } from './champs.js';
-import { periodOf } from './periods.js';
+import { periodOf, seasonBadges } from './periods.js';
+import { isMissing } from './compare.js';
 import * as M from './mystery-rules.js';
 import { furniture, pieceArt, FLOORS, labelCell } from './mystery-art.js';
 
@@ -68,7 +69,7 @@ function resend() {
 // This browser holds fewer ranked results than the server counted (new device, cleared data, played elsewhere): fetch
 // them all, so the Me page is right and a solved board is not offered again.
 async function restore() {
-  if (!M.isMissing(hist(), S.me.solved)) return;
+  if (!isMissing(hist(), S.me.solved)) return;
   try {
     const got = await S.be.entriesOf(S.me.uid);
     ls.set(histKey(), M.mergeResults(hist(), got, levelFor)); // history read after the wait: another tab may have added a result
@@ -167,7 +168,7 @@ function home() {
       <p class="next">Next cases in <b id="cd">${untilMidnight()}</b></p>
       <p class="links"><button class="link" data-how>How to play</button><a class="link" href="/${DEMO ? '?demo' : ''}">Play Petdoku</a></p>`,
     bind(el) {
-      champions($('#champs', el), { be: S.be, today: t, me: S.me.uid, id: 'myst', games: GAMES, min: LAUNCH });
+      champions($('#champs', el), { be: S.be, today: t, me: S.me.uid, id: 'myst', games: GAMES, min: LAUNCH, recap: (p) => seasonRecap(rows(), p, KIT) });
       $('#theme', el).addEventListener('click', (e) => toggleTheme(e.currentTarget));
       const shareLv = (b) => shareSheet(shareText(t, b.dataset.shareLv, recOf(t, b.dataset.shareLv)));
       el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys
@@ -248,12 +249,15 @@ function calcHtml(lv, r) {
 }
 
 // ---------------- me ----------------
-// Ranked results by level, from this browser's history (restore() keeps it complete).
-const ranked = () => Object.fromEntries(LEVELS.map((lv) => [lv, Object.values(hist()).map((d) => d[lv]).filter((r) => r && !r.practice)]));
+// Ranked results, from this browser's history (restore() keeps it complete).
+const rows = () => Object.entries(hist()).flatMap(([date, d]) => LEVELS.filter((lv) => d[lv] && !d[lv].practice).map((game) => ({ ...d[game], date, game })));
+// This game's words on the Me page and in the season recap.
+const KIT = { brand: 'Petdoku Mystery', url: location.origin + '/mystery', games: GAMES, clean: 'Spotless', wrong: 'Wrong answers',
+  goals: { days: 'Solve on 20 days', clean: 'Solve 10 cases first try, without hints', hard: 'Solve 5 Hard cases' }, guide: 'Rules, clues, hints and seasons' };
 const clean = (l) => l.filter((r) => !r.mistakes && !r.hints).length;
 const TITLES = ['Rookie', 'Snoop', 'Lookout', 'Sleuth', 'Investigator', 'Detective', 'Sergeant', 'Inspector', 'Chief Inspector', 'Master Detective'];
 function badges() { // emoji, name, how to earn, progress, goal. Keep the number a multiple of four.
-  const by = ranked(), all = Object.values(by).flat(), { solved = 0, bestStreak: best = 0, totalPoints: xp = 0 } = S.me;
+  const all = rows(), hard = all.filter((r) => r.game === 'hard'), { solved = 0, bestStreak: best = 0, totalPoints: xp = 0 } = S.me;
   const day = Math.max(0, ...Object.values(hist()).map((d) => LEVELS.filter((lv) => d[lv] && !d[lv].practice).length));
   return [
     ['🔍', 'First case', 'Solve your first ranked case', solved, 1],
@@ -267,22 +271,20 @@ function badges() { // emoji, name, how to earn, progress, goal. Keep the number
     ['💎', 'Sharp mind', 'Solve 5 cases first try, without hints', clean(all), 5],
     ['🧠', 'Mastermind', 'Solve 25 cases first try, without hints', clean(all), 25],
     ['⚡', 'Quick thinker', 'Solve any case in under 2 minutes', all.some((r) => r.ms < 120000) ? 1 : 0, 1],
-    ['🐆', 'Hot pursuit', 'Solve a Hard case in under 8 minutes', by.hard.some((r) => r.ms < 480000) ? 1 : 0, 1],
-    ['🔩', 'Tough cookie', 'Solve 10 Hard cases first try, without hints', clean(by.hard), 10],
-    ['🏔️', 'Hard case', 'Solve 25 Hard cases', by.hard.length, 25],
+    ['🐆', 'Hot pursuit', 'Solve a Hard case in under 8 minutes', hard.some((r) => r.ms < 480000) ? 1 : 0, 1],
+    ['🔩', 'Tough cookie', 'Solve 10 Hard cases first try, without hints', clean(hard), 10],
+    ['🏔️', 'Hard case', 'Solve 25 Hard cases', hard.length, 25],
     ['🎪', 'Full docket', 'Solve all three cases in one day', day, 3],
     ['🚀', 'Top brass', 'Reach level 10', levelOf(xp), 10],
+    ...seasonBadges(all, 'case'),
   ];
 }
 const earned = () => badges().filter((b) => b[3] >= b[4]);
 function me() {
-  const by = ranked(), all = Object.values(by).flat(), H = hist(), box = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  const H = hist();
   return mePage(S, {
-    badges: badges(), seenKey: 'purr:myst:badges:' + S.me.uid, ranks: TITLES, mark: '🔍', go, howTo, switched,
+    badges: badges(), seenKey: 'purr:myst:badges:' + S.me.uid, ranks: TITLES, rows: rows(), mark: '🔍', kit: KIT, go, howTo, switched,
     played: (k) => Object.values(H[k] || {}).some((r) => !r.practice),
-    stats: box(S.me.solved || 0, 'Cases solved') + box((S.me.totalPoints || 0).toLocaleString(), 'Total points') + box(clean(all), 'First try, no hints') + box(all.length ? fmtTime(all.reduce((t, r) => t + r.ms, 0) / all.length) : '–', 'Average solve time')
-      + `</div><div class="stats lvs">${LEVELS.map((lv) => `<div class="stat ${lv}"><span>${M.MYSTERY_LEVELS[lv].name}</span><b>${by[lv].length}</b><span>${by[lv].length ? 'best ' + fmtTime(Math.min(...by[lv].map((r) => r.ms))) : 'none yet'}</span></div>`).join('')}`,
-    note: sinceText(S.me) + 'Only ranked cases count here, not practice. Tap a badge for details.',
     petNote: '<p class="sub">Your pet is the same in Petdoku.</p>',
   });
 }
@@ -582,6 +584,7 @@ const HOW = [
   { t: 'Find the thief', p: 'The treats were yours: your own pet is always the owner. Exactly one other pet was in the same room. That pet is the thief.', art: () => mini(['aabb', 'aabb', 'aabb', 'aabb'], { obj: { 2: 'K' }, pets: { 1: 2, 4: 3, 11: 5, 14: 8 }, ok: [4] }) },
   { t: 'Tap to play', p: 'Tap a pet’s clue to select it. Tap a square for a note, <b>double tap</b> to place the pet. To take a placed pet off, tap it and then <b>Remove</b>. Cross marks squares you have ruled out. Nothing is final until you submit.', art: () => mini(['aaa', 'aaa', 'aaa'], { obj: { 8: 'R' }, pets: { 4: 0 }, x: [1, 3, 5, 7] }) },
   { t: 'Submit your answer', p: `Place every pet, then submit. Mistakes are not marked before that. A wrong answer costs ${COST} points and does not say which pet is wrong. A hint explains the next step and also costs ${COST}. Faster solves earn up to 200 extra. Stuck? <b>Give up</b> shows the answer, without points. The clock runs until you pause it.`, art: () => pet(0) },
+  SEASON_SLIDE,
 ];
 const howTo = () => slides(HOW, 'purr:myst:seenHowTo');
 

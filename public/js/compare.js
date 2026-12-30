@@ -40,3 +40,16 @@ export const rel = (x, y, d) => {
   if (!m) return d > 0 ? [0.5, 0.5] : [x ? 0.12 : 1, y ? 0.12 : 1];
   return [x, y].map((v) => Math.max(0.12, d > 0 ? v / m : m / (v || 1e-9)));
 };
+
+// Does this browser's history { date: { game: result } } hold fewer sent ranked results than the server counted?
+export const isMissing = (h, solved) => Object.values(h).flatMap(Object.values).filter((r) => r && !r.practice && r.sent).length < (solved || 0);
+// Petdoku: adds the server's results to the history. A ranked result already there stays, a practice one gives way.
+// `sent` is set on both, or isMissing would ask for them again at every start.
+export function addResults(h, list) {
+  for (const { date, game, rec } of list) {
+    const d = (h[date] ||= {});
+    if (!d[game] || d[game].practice) d[game] = rec;
+    d[game].sent = true;
+  }
+  return h;
+}

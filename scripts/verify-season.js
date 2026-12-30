@@ -1,6 +1,7 @@
 // Checks the season calendar, the leaderboard periods and that every pet has an accessory for each season.
 import { seasonFor, greeting, costume, SEASONS } from '../public/js/season.js';
-import { THEMES, seasonOn, periodOf, before, after, justEnded } from '../public/js/periods.js';
+import { THEMES, seasonOn, periodOf, before, after, justEnded, seasonDay, seasonTally, seasonBadges, recapSeason } from '../public/js/periods.js';
+import { addDays } from '../public/js/puzzle.js';
 import { readFileSync } from 'node:fs';
 import { ANIMALS } from '../public/js/pets.js';
 
@@ -48,8 +49,32 @@ for (const want of ['entries uid date score', 'entries uid diff date score', 'en
 expect('greeting in December', greeting('newyear', '2026-12-28'), 'Happy New Year 2027');
 expect('greeting in January', greeting('newyear', '2027-01-01'), 'Happy New Year 2027');
 expect('Christmas greeting', greeting('christmas', '2026-12-20'), 'Merry Christmas');
-expect('season greeting', greeting('blossom', '2027-03-01'), 'Season 2: Blossom');
+expect('season greeting', greeting('blossom', '2027-03-01'), 'Season 2: Blossom, 41 days left');
+expect('season previewed out of its time', greeting('blossom', '2027-06-01'), 'Season 2: Blossom');
 expect('no greeting', greeting(null, '2027-02-01'), '');
+
+// ---- a player's own season ----
+const play = (from, n, r = {}) => [...Array(n)].map((_, i) => ({ date: addDays(from, i), game: 'easy', score: 100, ms: 60000, mistakes: 1, hints: 0, ...r }));
+const badge = (rows, name) => { const b = seasonBadges(rows, 'puzzle').find((x) => x[1] === name); return `${b[3]}/${b[4]}`; };
+const frost = seasonOn('2027-01-02');
+expect('season badges', seasonBadges([], 'puzzle').length, 12);
+expect('nothing earned without results', seasonBadges([], 'puzzle').some((b) => b[3] >= b[4]), false);
+for (const [day, n, left] of [['2027-01-02', 1, '49 days left'], ['2027-02-19', 49, '1 day left'], ['2027-02-20', 50, 'last day']]) expect(`day ${day}`, JSON.stringify(seasonDay(frost, day)), JSON.stringify({ n, left }));
+expect('19 days', badge(play('2027-01-03', 19), 'Frost friend'), '19/20');
+expect('20 days', badge(play('2027-01-03', 20), 'Frost friend'), '20/20');
+expect('several games on one day are one day', badge([...play('2027-01-03', 10), ...play('2027-01-03', 10, { game: 'hard' })], 'Frost friend'), '10/20');
+expect('two years are not added up', badge([...play('2027-01-03', 15), ...play('2028-01-03', 15)], 'Frost friend'), '15/20');
+expect('days before the first season do not count', badge(play('2026-12-10', 23), 'Frost friend'), '0/20');
+expect('across two seasons', badge(play('2027-02-11', 20), 'Season regular'), '10/40');
+expect('opening day', badge(play('2027-02-21', 1), 'Opening day'), '1/1');
+expect('not the opening day', badge(play('2027-02-22', 1), 'Opening day'), '0/1');
+expect('all 50 days', badge(play('2027-01-02', 50), 'Every single day'), '50/50');
+expect('goals just missed', badge([...play('2027-01-02', 19), ...play('2027-01-02', 9, { mistakes: 0 }), ...play('2027-01-02', 4, { game: 'hard' })], 'Goal getter'), '0/3');
+expect('goals just reached', badge([...play('2027-01-02', 20), ...play('2027-01-02', 10, { mistakes: 0 }), ...play('2027-01-02', 5, { game: 'hard' })], 'Goal getter'), '3/3');
+expect('all seven', badge(THEMES.flatMap((_, i) => play(addDays('2027-01-02', i * 50), 20)), 'All year round'), '7/7');
+const tally = seasonTally([...play('2027-01-02', 2), ...play('2027-01-03', 1, { score: 250, ms: 30000 }), ...play('2027-02-21', 1, { score: 999 })], frost);
+expect('season tally', [tally.solved, tally.days, tally.points, ...tally.best, tally.fastest].join(' '), '3 2 450 2027-01-03 350 30000');
+for (const [day, want] of [['2026-12-30', null], ['2027-01-02', null], ['2027-02-20', null], ['2027-02-21', '2027-01-02'], ['2027-02-27', '2027-01-02'], ['2027-02-28', null], ['2027-12-17', null], ['2027-12-18', '2027-10-29'], ['2028-01-01', '2027-10-29'], ['2028-01-02', null]]) expect(`recap on ${day}`, recapSeason(day)?.from ?? null, want);
 
 for (const s of SEASONS) ANIMALS.forEach((a, i) => { const svg = costume(s, i); expect(`${s} costume for ${a.n}`, /<path/.test(svg) && !/undefined|NaN/.test(svg), true); });
 

@@ -3,7 +3,8 @@
 import { dateKey, parseKey, addDays, fmtTime } from './puzzle.js';
 import { ANIMALS, pet } from './pets.js';
 import { ls } from './backend.js';
-import { $, $$, esc, fmtDate, toast, sheet, runner, NO_PLAYER, IN_APP } from './ui.js';
+import { $, $$, esc, ico, I, fmtDate, toast, sheet, shareSheet, runner, NO_PLAYER, IN_APP } from './ui.js';
+import { DAYS, GOALS, THEMES, periodOf, seasonOn, seasonDay, seasonTally, recapSeason } from './periods.js';
 import { GAMES, h2h, dir, rel } from './compare.js';
 
 // Link this player to Google. `done` runs after a plain link; a Google account that already has a player switches to
@@ -20,39 +21,101 @@ export async function linkGoogle(be, done, switched) {
 
 // Levels run on total points: level L starts at 400 x (L-1)^2 points.
 export const levelOf = (xp) => Math.floor(Math.sqrt((xp || 0) / 400)) + 1;
-export const sinceText = (u) => (u.createdAt ? `Playing since ${fmtDate(dateKey(new Date(u.createdAt)), { day: 'numeric', month: 'long', year: 'numeric' })}. ` : '');
+const sinceText = (u) => (u.createdAt ? `Playing since ${fmtDate(dateKey(new Date(u.createdAt)), { day: 'numeric', month: 'long', year: 'numeric' })}. ` : '');
 // Badges this solve unlocked, for the result sheet. Badge rows: [emoji, name, how to earn, progress, goal].
 export const unlocked = (fresh) => (fresh.length ? `<div class="unlock"><b>${fresh.length === 1 ? 'New badge unlocked!' : fresh.length + ' new badges unlocked!'}</b>${fresh.map(([e, n, r], k) => `<div style="animation-delay:${k * 150}ms"><i>${e}</i><span><b>${n}</b>${r}</span></div>`).join('')}</div>` : '');
 
-// The Me page. played(date): was a game finished that day; mark: its sign in the week strip; stats, note, petNote: markup.
-export function mePage(S, { badges, seenKey, ranks, played, mark, stats, note, petNote = '', go, howTo, switched }) {
+// The slide about seasons, for both how-tos.
+export const SEASON_SLIDE = { t: 'Seven seasons a year', p: 'A season lasts 50 days. The first starts on 2 January. Each brings a new look, its own leaderboard and champions, three goals and a badge for playing 20 days. Season points start from zero every time; your total points, level and streak carry on. Your season is on the <b>Me</b> tab.',
+  art: () => `<div class="seas">${THEMES.map((t) => `<span><i>${t.icon}</i>${t.name}</span>`).join('')}</div>` };
+
+const box = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+const goalRows = (t, goals) => `<div class="goals">${Object.keys(GOALS).map((k) => { const n = Math.min(t[k], GOALS[k]), done = n === GOALS[k]; return `<div class="${done ? 'on' : ''}"><span>${goals[k]}</span><em>${done ? '✓ Done' : n + ' of ' + GOALS[k]}</em><i style="--p:${n / GOALS[k]}"></i></div>`; }).join('')}</div>`;
+const day = (k) => fmtDate(k, { day: 'numeric', month: 'short' });
+const bestDay = (t) => (t.best ? `${t.best[1].toLocaleString()} pts, ${day(t.best[0])}` : '–');
+const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
+// A finished season of this player, as a sheet with a message to share. Returns what opens it, or null without a result.
+// kit: the game's wording, see mePage.
+export function seasonRecap(rows, p, kit) {
+  const t = seasonTally(rows, p); if (!t.solved) return null;
+  const title = `${p.theme.name} ${p.from.slice(0, 4)}`;
+  return () => {
+    const s = sheet(`<div class="recap"><i>${p.theme.icon}</i><h2>Your ${title}</h2><p class="sub">Season ${p.n}, ${p.dates}</p>
+      <div class="stats">${box(`${t.days}<small> of ${DAYS}</small>`, 'Days played')}${box(t.points.toLocaleString(), 'Points')}${box(t.best[1].toLocaleString(), `Best day, ${day(t.best[0])}`)}${box(fmtTime(t.fastest), 'Fastest solve')}</div>
+      ${goalRows(t, kit.goals)}
+      <div class="acts"><button class="btn" data-share>Share my season</button><button class="btn ghost" data-close>Close</button></div></div>`);
+    s.addEventListener('click', (e) => {
+      if (e.target.closest('[data-share]')) shareSheet([`${p.theme.icon} My ${title} season in ${kit.brand}`, '', `📅 ${t.days} of ${DAYS} days played`, `⭐ ${t.points.toLocaleString()} points`, `⏱️ Fastest solve ${fmtTime(t.fastest)}`, `🎯 ${t.goals} of 3 goals`, '', kit.url].join('\n'));
+    });
+  };
+}
+// The season on the Me page: the running one, or between seasons the one that just ended.
+function seasonCard(rows, today, kit) {
+  const p = periodOf('season', today);
+  if (!p) return `<section class="seacard"><h2>${THEMES[0].icon} Season 1: ${THEMES[0].name}</h2><p class="sub">Starts on 2 January 2027 and lasts ${DAYS} days, with its own points, goals and badge.</p></section>`;
+  const t = seasonTally(rows, p), on = today <= p.to, { n, left } = seasonDay(p, today), old = recapSeason(today);
+  const stamps = [...Array(DAYS)].map((_, i) => { const k = addDays(p.from, i); return `<i class="${t.played[k] != null ? 'on' : ''} ${k === today ? 'td' : ''}"></i>`; }).join('');
+  return `<section class="seacard"><h2>${p.theme.icon} ${p.name}</h2><p class="sub">${on ? `Day ${n} of ${DAYS}, ${left}` : `Ended on ${day(p.to)}`}</p>
+    <div class="snum"><span><b>${t.points.toLocaleString()}</b> season points</span><span><b>${t.days}</b> ${t.days === 1 ? 'day' : 'days'} played</span></div>
+    <div class="stamps" role="img" aria-label="Played on ${days(t.days)} of ${DAYS}">${stamps}</div>
+    ${goalRows(t, kit.goals)}
+    ${old && seasonRecap(rows, old, kit) ? `<button type="button" class="btn ghost" data-recap>${old.theme.icon} See your ${old.theme.name} recap</button>` : ''}</section>`;
+}
+
+// The Me page. rows: ranked results with their date and game; played(date): was a game finished that day; mark: its sign
+// in the week strip; kit: the game's wording { brand, url, games: [[key, label]], clean, wrong, goals: { days, clean, hard }, guide }.
+export function mePage(S, { badges, seenKey, ranks, rows, played, mark, kit, petNote = '', go, howTo, switched }) {
   const u = S.me, xp = u.totalPoints || 0, lv = levelOf(xp), from = 400 * (lv - 1) ** 2, span = 400 * (2 * lv - 1);
   const pct = Math.round(((xp - from) / span) * 100);
   const week = [...Array(7)].map((_, i) => addDays(S.today, i - 6));
-  const seen = ls.get(seenKey, []), got = badges.filter((b) => b[3] >= b[4]);
-  ls.set(seenKey, got.map((b) => b[1]));
+  const seen = ls.get(seenKey, []), earned = (b) => b[3] >= b[4], isNew = (b) => earned(b) && !seen.includes(b[1]), got = badges.filter(earned);
+  const badge = (b) => { const [e, n, d, p, g] = b; return `<button class="bdg ${earned(b) ? 'on' : ''} ${isNew(b) ? 'new' : ''}" data-bdg="${esc(n + ': ' + (earned(b) ? d + ' (earned)' : d + ' · ' + Math.min(p, g) + ' of ' + g))}"><i>${e}</i><span>${n}</span></button>`; };
+  // One row on the page: new badges, then other earned ones (season badges first), then those closest to being earned.
+  const order = (b) => (earned(b) ? (isNew(b) ? 4 : 2) + (b[5] ? 1 : 0) : b[3] / b[4]), row = [...badges].sort((a, b) => order(b) - order(a)).slice(0, 4);
+  const see = (list) => ls.set(seenKey, badges.filter((b) => earned(b) && (seen.includes(b[1]) || list.includes(b))).map((b) => b[1]));
+  see(row); // the others keep their dot until More shows them
+  const cleanOf = (l) => l.filter((r) => !r.mistakes && !r.hints).length, sum = (l, k) => l.reduce((t, r) => t + (r[k] || 0), 0);
+  const avg = (l) => (l.length ? fmtTime(sum(l, 'ms') / l.length) : '–');
+  const main = box((u.solved || 0).toLocaleString(), 'Solved') + box(xp.toLocaleString(), 'Points') + box(cleanOf(rows), kit.clean) + box(avg(rows), 'Average');
+  const head = (title, what) => `<div class="mhead"><b>${title}</b><button type="button" class="moreb" data-all="${what}" aria-label="More ${what}">More ${ico(I.fwd)}</button></div>`;
+  const group = (title, list) => `<h3>${title} · ${list.filter(earned).length} of ${list.length}</h3><div class="bdgs">${list.map(badge).join('')}</div>`;
+  const note = 'Only ranked games count, not practice.';
+  const allBadges = () => `<h2>Badges</h2><p class="sub">${got.length} of ${badges.length} earned. Tap a badge to see how to earn it. ${note}</p>${group('Seasons', badges.filter((b) => b[5]))}${group('All-time', badges.filter((b) => !b[5]))}<div class="acts"><button class="btn ghost" data-close>Close</button></div>`;
+  const allStats = () => {
+    const ever = seasonTally(rows, { from: '', to: '9' }), p = seasonOn(S.today), // every date lies between these two
+      t = p && seasonTally(rows, p);
+    const list = (items) => `<dl class="slist">${items.map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+    return `<h2>Your stats</h2><p class="sub">${note} Spotless means no mistakes and no hints.</p><div class="stats four">${main}</div>
+      ${list([['Days played', ever.days], ['Best streak', days(u.bestStreak || 0)], ['Best day', bestDay(ever)], ['Stars earned', sum(rows, 'stars').toLocaleString()], ['Hints used', sum(rows, 'hints')], [kit.wrong, sum(rows, 'mistakes')]])}
+      <h3>By game</h3><div class="stbl"><table><thead><tr><th></th><th>Solved</th><th>Best time</th><th>Average</th><th>Top score</th><th>${kit.clean}</th></tr></thead><tbody>${kit.games.map(([k, l]) => { const g = rows.filter((r) => r.game === k); return `<tr><th>${l}</th><td>${g.length}</td>${g.length ? `<td>${fmtTime(Math.min(...g.map((r) => r.ms)))}</td><td>${avg(g)}</td><td>${Math.max(...g.map((r) => r.score || 0))}</td><td>${Math.round((cleanOf(g) / g.length) * 100)}%</td>` : '<td>–</td>'.repeat(4)}</tr>`; }).join('')}</tbody></table></div>
+      ${t ? `<h3>${p.name}</h3>${list([['Points', t.points.toLocaleString()], ['Days played', `${t.days} of ${DAYS}`], ['Solved', t.solved], ['Best day', bestDay(t)], ['Fastest solve', t.solved ? fmtTime(t.fastest) : '–'], ['Goals', `${t.goals} of 3`]])}` : ''}
+      <div class="acts"><button class="btn ghost" data-close>Close</button></div>`;
+  };
+  const tapBadge = (e) => { const b = e.target.closest('[data-bdg]'); if (b) toast(b.dataset.bdg, 3500); return !!b; };
   return {
     html: `<div class="hero"><div class="ring" style="--p:${pct}"><div class="in">${pet(u.avatar || 0)}</div><em>Lv ${lv}</em></div>
         <div><h1>@${esc(u.username)}</h1><p class="rank">Level ${lv} · ${ranks[Math.min(lv - 1, ranks.length - 1)]}</p><p class="sub">${xp.toLocaleString()} / ${(400 * lv * lv).toLocaleString()} points to level ${lv + 1}</p></div></div>
       <div class="flame"><div class="fl"><i>🔥</i><div><b>${u.streak || 0}</b><span>day streak</span></div><div class="bs"><b>${u.bestStreak || 0}</b><span>best</span></div></div>
         <div class="wk">${week.map((k) => { const n = played(k); return `<div class="${n ? 'on' : ''} ${k === S.today ? 'td' : ''}"><i>${n ? mark : ''}</i><span>${parseKey(k).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></div>`; }).join('')}</div></div>
-      <div class="opt"><b>Badges · ${got.length} of ${badges.length}</b>
-        <div class="bdgs">${badges.map(([e, n, d, p, g]) => `<button class="bdg ${p >= g ? 'on' + (seen.includes(n) ? '' : ' new') : ''}" data-bdg="${esc(n + ': ' + (p >= g ? d + ' (earned)' : d + ' · ' + Math.min(p, g) + ' of ' + g))}"><i>${e}</i><span>${n}</span></button>`).join('')}</div></div>
-      <div class="opt statsec"><b>Your stats</b><div class="stats">
-        ${stats}
-      </div></div>
-      <p class="sub note">${note}</p>
+      ${seasonCard(rows, S.today, kit)}
+      <div class="opt msec">${head(`Badges · ${got.length} of ${badges.length}`, 'badges')}<div class="bdgs">${row.map(badge).join('')}</div></div>
+      <div class="opt msec">${head('Your stats', 'stats')}<div class="stats four">${main}</div></div>
+      <button type="button" class="guide" data-how><span><b>How to play</b>${kit.guide}<em>Open the guide</em></span>${pet(u.avatar || 0)}</button>
       <div class="set">
         <div class="opt"><b>Your pet</b><div class="avatars" id="av">${ANIMALS.map((c, i) => `<button class="avatar" aria-label="${c.n}" aria-pressed="${i === (u.avatar || 0)}" data-i="${i}">${pet(i)}</button>`).join('')}</div>${petNote}</div>
         ${S.be.link ? (S.be.linked() ? `<div class="opt"><b>Progress saved</b><p class="sub">Linked to ${esc(S.be.linked())}. Sign in with it to get your results back on any device.</p></div>`
           : '<div class="opt"><b>Keep your progress</b><p class="sub">Right now it lives in this browser and is lost if site data is cleared. Sign in with Google to keep it.</p><button class="btn" data-link>Sign in with Google</button></div>') : ''}
-        <button class="link" data-how>How to play</button>
+        <p class="sub note">${sinceText(u)}</p>
         ${S.be.mode === 'local' ? '<button class="link" data-reset>Reset demo data</button>' : ''}
       </div>`,
     bind(el) {
       el.addEventListener('click', async (e) => {
         const a = e.target.closest("[data-i]");
-        const bd = e.target.closest('[data-bdg]'); if (bd) return toast(bd.dataset.bdg, 3500);
+        if (tapBadge(e)) return;
+        const all = e.target.closest('[data-all]');
+        if (all) { if (all.dataset.all === 'badges') { see(badges); sheet(allBadges()).addEventListener('click', tapBadge); } else sheet(allStats()); return; }
+        if (e.target.closest('[data-recap]')) return seasonRecap(rows, recapSeason(S.today), kit)();
         if (e.target.closest('[data-how]')) return howTo();
         if (e.target.closest('[data-link]')) return linkGoogle(S.be, () => go('me'), switched);
         if (a) { try { S.me = await S.be.setAvatar(+a.dataset.i); go('me'); } catch { toast('Could not save'); } }

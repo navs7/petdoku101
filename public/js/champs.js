@@ -53,7 +53,8 @@ export const step = (p, dir) => (dir < 0 ? before(p) : after(p)).from;
 // ---- Home ----
 // Fills `box` with the podium of a month or season that ended in the last three days, until the player closes it.
 // `id` names the game in storage, `games` are its [key, name] pairs, `min` is its first day with results.
-export async function champions(box, { be, today, me, id, games, min }) {
+// recap(p): opens the player's own recap of season p, or null when there is none.
+export async function champions(box, { be, today, me, id, games, min, recap }) {
   const seen = `purr:champs:${id}`, closed = ls.get(seen, []);
   const p = justEnded(today).find((x) => x.to >= min && !closed.includes(x.kind + x.from));
   if (!p) { box.innerHTML = ''; return; }
@@ -65,11 +66,13 @@ export async function champions(box, { be, today, me, id, games, min }) {
     return top[k];
   };
   const title = p.kind === 'season' ? `${p.theme.name} champions` : `${p.name.replace(/ \d+$/, '')} champions`;
+  const own = p.kind === 'season' && recap?.(p);
   box.innerHTML = `<section class="champs ${p.kind}" ${p.theme ? `style="--sc:${p.theme.colour}"` : ''} aria-label="${title}">
     <button type="button" class="chx" aria-label="Close">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
     <h2>${title}</h2><p>${p.kind === 'season' ? `Season ${p.n}, ${p.dates}` : 'Most points in the month'}</p>
     <div class="filt" role="group" aria-label="Level">${games.map(([k, l]) => `<button type="button" data-ch="${k}">${l}</button>`).join('')}</div>
-    <div class="podium" aria-live="polite"></div></section>`;
+    <div class="podium" aria-live="polite"></div>${own ? '<button type="button" class="ownrecap">See your season</button>' : ''}</section>`;
+  if (own) $('.ownrecap', box).addEventListener('click', own);
   const pod = $('.podium', box);
   let shown;
   const draw = async (k) => {
@@ -81,7 +84,7 @@ export async function champions(box, { be, today, me, id, games, min }) {
     pod.innerHTML = !list ? '<p>Could not load the champions.</p>' : !list.length ? '<p>No one finished this one.</p>'
       : [0, 1, 2].map((i) => { const u = list[i]; return u ? `<div class="pl p${i + 1}" style="order:${[2, 1, 3][i]}">${pet(u.avatar)}<b class="${u.uid === me ? 'me' : ''}">@${esc(u.username)}</b><small>${u.points.toLocaleString()} pts</small><i>${i + 1}</i></div>` : `<div style="order:${[2, 1, 3][i]}"></div>`; }).join('');
   };
-  $('.chx', box).addEventListener('click', () => { ls.set(seen, [...closed, p.kind + p.from].slice(-4)); champions(box, { be, today, me, id, games, min }); });
+  $('.chx', box).addEventListener('click', () => { ls.set(seen, [...closed, p.kind + p.from].slice(-4)); champions(box, { be, today, me, id, games, min, recap }); });
   box.firstElementChild.addEventListener('click', (e) => { const b = e.target.closest('[data-ch]'); if (b) draw(b.dataset.ch); });
   // Start with the first level someone finished; nothing to show, or no connection: no banner.
   try {

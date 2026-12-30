@@ -60,7 +60,7 @@ results are rejected by the old rules.
 | `scripts/verify-hints.js` | Solves every board using hints only; fails on any unsound step |
 | `scripts/verify-score.js` | The score breakdown adds up to `scoreFor` |
 | `scripts/verify-compare.js` | Head-to-head maths: wins, ties, run of wins, per-game tally, radar scale |
-| `scripts/verify-season.js` | Season dates, leaderboard periods, champions days, the indexes `totals` needs, greetings, an accessory for every pet |
+| `scripts/verify-season.js` | Season dates, leaderboard periods, champions days, a player's season (goals, badges, recap days), the indexes `totals` needs, greetings, an accessory for every pet |
 | `scripts/verify-rules.js` | Allowed/denied cases for `firestore.rules`, run inside the Firestore emulator |
 | `firestore.rules` | Username registry, profiles, create-only daily results |
 | `firebase.json` | `hosting` is an array (one entry per site); JS/CSS are served `no-cache` |
@@ -148,9 +148,9 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
   `purr:myst:stats`.
 - `firebase.json` rewrites `/mystery` before the catch-all; `scripts/serve.js` does the same. The page uses absolute asset paths.
 - **Me and Compare** use `stats.js`, as in Petdoku, with Mystery's own `badges`, `TITLES` and levels; both read `mysteryStats` and `solves`
-  only (`entriesOf` and `profile` in `backend.js` follow the game). Badges count ranked results; keep their number a multiple of four.
+  only (`entriesOf` and `profile` in `backend.js` follow the game). Badges count ranked results; keep their number a multiple of four (16 plus the 12 from `seasonBadges`).
 - **Restore** (`restore`, every start): when this browser holds fewer sent ranked results than `S.me.solved`, all are fetched with
-  `entriesOf` and the server's copy wins (`isMissing`, `mergeResults` in `mystery-rules.js`, tested by `verify-mystery.js`). No Google flag is needed.
+  `entriesOf` and the server's copy wins (`isMissing` in `compare.js`, `mergeResults` in `mystery-rules.js`, tested by `verify-mystery.js`). No Google flag is needed.
 - Compare keeps results for 5 minutes; `send` in both games must call `forgetEntries`.
 - The `solves` collection-group queries need their rule in `firestore.rules` and their entries in `firestore.indexes.json`. The emulator
   does not enforce indexes, and `entriesOf` hides a missing (uid, date) index by reading everything: check with `firebase firestore:indexes`.
@@ -185,13 +185,14 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
   refetched, and redrawn only if it changed. Rows are drawn before `points()` returns; `tagLevels` then adds the
   `Lv` tags in place so an open score breakdown stays open. The result sheet's rank lookup does not use this cache, and submitting a result clears it.
 - **Compare** (`compare` in `stats.js`, `h2h` in `compare.js`): no friend list (a friends/requests feature was built and then removed; its Firestore documents, if any, are unreachable since the rules no longer match them). Any player can be compared: an opened leaderboard row has a "Compare with @name" button (hidden on your own row) and an All-time row opens the comparison directly. `compare` loads both players' results with `S.be.entriesOf(uid, from)` through `entriesSince` (kept 5 minutes per player; a collection-group query on `uid` plus `date >= from`, so it needs the composite index in `firestore.indexes.json`; without the index it falls back to reading everything and filtering) and the other player's current profile with `S.be.profile(uid)`. `h2h` (in `public/js/compare.js`, no DOM, tested by `scripts/verify-compare.js`) does the maths: shared boards matched by date and game, compared by `sortKey`, wins, per-game tally, run of wins, per-side averages and per-day points. The sheet has an SVG radar and area chart (no libraries; motion skipped under `prefers-reduced-motion`). Everything read goes through `cleanUser` / `cleanEntry`.
-- **Me** (`me`, drawn by `mePage` in `stats.js`): level ring from `totalPoints` (`levelOf`: level L starts at 400 x (L-1)^2; `RANKS` names), compact streak card with a 7-day strip, 20 badges (`badgeList`: add one by adding a row; keep the grid at 20; a dot marks new ones, tracked in `purr:badges:<uid>`; tap shows the rule via `data-bdg`), stat tiles. Badges come from `hist()` (ranked only, via `myGames`), so they depend on local history (`restoreHist` after a sign-in). The leaderboard rows show `Lv N` from `S.be.points(uids)` (one `in` query per 30 players; the all-time tab reuses its own totals).
+- **Me** (`me`, drawn by `mePage` in `stats.js` for both games): level ring from `totalPoints` (`levelOf`: level L starts at 400 x (L-1)^2; `RANKS` names), streak card with a 7-day strip, season card, one row of four badges and one of four stats (**More** opens the rest in a sheet), How to play card. Each game passes its ranked results as `rows` (`date` and `game` added) and its words as `KIT`; all numbers are worked out in `stats.js`. Badges: 20 in `badgeList` plus 12 from `seasonBadges` (add one by adding a row; keep the number a multiple of four; the sixth field marks a season badge). A dot marks new ones, tracked in `purr:badges:<uid>`; tap shows the rule via `data-bdg`. Badges come from `hist()` (ranked only), so they depend on local history (`restoreHist` after a sign-in, and at a start where `isMissing` finds fewer sent results than `S.me.solved`). The leaderboard rows show `Lv N` from `S.be.points(uids)` (one `in` query per 30 players; the all-time tab reuses its own totals).
+- **A player's season** (`periods.js`, tested by `verify-season.js`): `seasonTally`, `GOALS`, `seasonBadges`, `recapSeason`. Worked out from local results on every draw; nothing is stored or read from the server. Days count within one season of one year. The goal texts are in each game's `KIT`: change them together with `GOALS`. `seasonRecap` (`stats.js`) opens from the season card and from the season podium on Home.
 - **Result sheet** (`resultSheet(mode, date, rec, fromHome, diff, fresh)`): the rank line is a highlighted box (`.rankbox`, gold for the top three); `fresh` lists badges this solve unlocked (`checkWin` compares `earnedBadges()` before and after saving the result) and shows them in a green "unlocked" box; a "Keep your progress" box for unlinked players until `SAVE_PROMO_END` (9 Dec 2026), stars with a one-line explanation (`starNote`), hearts, three facts
   (score or final time, solve time, hints used), rank, Share, See leaderboard, Other levels (Score Attack), Done.
 - **Share** (`share` → `copyText` + sheet; `shareText(date, mode, diff)` builds the text): the message is copied to the
   clipboard on tap, then a sheet shows it with Share via… (only where `navigator.share` exists) and Copy message. One game per message. Score Attack without a `diff` (the home
   card's share icon) produces a summary of the day's three levels with a total.
-- **How-to** (`HOW` slides): eight slides; update the "Four puzzles every day" and hint slides when modes or costs change, and the last one ("Keep your progress") when the Google sign-up changes.
+- **How-to** (`HOW` slides): nine slides (the seasons one, `SEASON_SLIDE` in `stats.js`, is shared with Mystery); update the "Four puzzles every day" and hint slides when modes or costs change, and the last one ("Keep your progress") when the Google sign-up changes.
 
 ## Seasons
 
@@ -267,7 +268,7 @@ Sign-in is anonymous, so treat every Firestore document written by another playe
   **wrong pets** (never "slips"), **hints**, **lives/hearts**. Internal names (`mistakes`, `mode === 'level'`) are unchanged.
 - No em dashes or decorative copy in UI text; short plain sentences.
 - Every overlay (game, non-home tab, sheet, hint, how-to) registers a layer with `addLayer` so the back
-  gesture closes it instead of leaving the app. Use `sheet()` for bottom sheets; it registers the layer itself. It ignores taps for its first 400 ms, so a double tap on the button below cannot press a button in the sheet (scripted tests must wait too). It also handles swipe-down-to-close (touch events: a drag from the handle, or from anywhere while the sheet is scrolled to the top; past 120 px or a quick flick closes, otherwise it springs back).
+  gesture closes it instead of leaving the app. Use `sheet()` for bottom sheets; it registers the layer itself. It ignores taps for its first 400 ms, so a double tap on the button below cannot press a button in the sheet (scripted tests must wait too). When the player closes it, it slides down for 0.3 s; `remove()` from code is instant, because something else opens next. It also handles swipe-down-to-close (touch events: a drag from the handle, or from anywhere while the sheet is scrolled to the top; past 120 px or a quick flick closes, otherwise it springs back).
 - Keep `hints.js` and `puzzle.js` free of DOM access so the scripts can import them.
 - The calendar and leaderboards start on 1 November 2026 (`CAL_START`).
 

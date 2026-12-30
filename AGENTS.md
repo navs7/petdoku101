@@ -124,7 +124,7 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 - **Launch**: 1 January 2027, 6:00 IST (owner's decision), kept by `launched()` in `ui.js`, not by the deploy: before that moment `/mystery` sends
   live visitors to Petdoku. Local and preview-channel pages (`TEST_HOST`) are always open; there `?launch=soon|live` picks Petdoku's banner.
 - **Banner on Petdoku's Home** (`mysteryBanner` in `app.js`): "coming soon" with a heart counter until the launch, then a link to the game in a
-  new tab. An open page switches by itself. Hearts are one document, `counters/mysteryHearts`: taps show at once and go out together every 2 s
+  new tab, until 10 January 2027 (`MYSTERY_BANNER_END`, owner's decision). From the launch on, the footer of Home has a permanent link too. When the extra-life strip shows too, `banners` puts both in one swipeable row (`.caro`, native scroll snapping). An open page switches by itself. Hearts are one document, `counters/mysteryHearts`: taps show at once and go out together every 2 s
   (at most 500 a write, also in `firestore.rules`); the number is read once per page visit, not live. The rules have no time limit on purpose. Boards start on 25 Dec 2026
   (`START`); days before today are practice. Leaderboards start at `LAUNCH`.
 - **Levels**: Easy 6×6, Moderate 7×7, Hard 9×9. Board = `mystery.json[level][levelFor(date) - 1]`. No generator ships, so a failed

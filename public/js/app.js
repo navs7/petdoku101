@@ -220,12 +220,24 @@ function tapHeart(btn) {
     { transform: `translate(${x}px, -112px) rotate(${-r}deg) scale(${s * .8})`, opacity: 0 },
   ], { duration: 1100 + Math.random() * 400, easing: 'cubic-bezier(.2, .7, .4, 1)' }).onfinish = () => fly.remove();
 }
+const MYSTERY_BANNER_END = '2027-01-10'; // the last day (the player's local date) of the new-game banner; the link at the bottom of Home stays
+const mysteryUrl = () => '/mystery' + (S.be.mode === 'local' ? '?demo' : '');
 const mysteryBanner = () => {
+  if (S.today > MYSTERY_BANNER_END) return '';
   const faces = `<span class="mbwin" aria-hidden="true">${pet(2)}${pet(3)}</span>`;
-  if (launched()) return `<a class="mb live" href="/mystery${S.be.mode === 'local' ? '?demo' : ''}" target="_blank" rel="noopener">${faces}<span class="mbtext"><b>Petdoku Mystery</b>New game: who took the treats?</span><span class="mbgo">Try it</span><span class="vh">Opens in a new tab</span></a>`;
+  if (launched()) return `<a class="mb live" href="${mysteryUrl()}" target="_blank" rel="noopener">${faces}<span class="mbtext"><b>Petdoku Mystery</b>New game: who took the treats?</span><span class="mbgo">Try it</span><span class="vh">Opens in a new tab</span></a>`;
   return `<section class="mb soon" aria-label="New game coming soon">${faces}<span class="mbtext"><b>New game coming soon</b>1 January, 6 AM IST</span>
     <button type="button" class="heart"><span>${HEART}</span><b id="hearts">${love.total == null ? '' : love.total.toLocaleString()}</b><span class="vh">hearts. Tap to send one.</span></button></section>`;
 };
+// The banners at the top of Home: one stands alone, more share one swipeable row with a dot for each.
+const banners = (list) => (list.length < 2 ? list.join('') : `<section class="caro" aria-label="News">${list.join('')}</section>
+  <div class="cdots">${list.map((_, i) => `<button type="button" aria-label="Show banner ${i + 1} of ${list.length}" aria-pressed="${!i}"></button>`).join('')}</div>`);
+function bindBanners(el) {
+  const row = $('.caro', el); if (!row) return;
+  const dots = $$('.cdots button', el), width = () => row.scrollWidth - row.clientWidth, last = dots.length - 1;
+  row.addEventListener('scroll', () => { const at = Math.round(row.scrollLeft / width() * last); dots.forEach((d, i) => d.setAttribute('aria-pressed', i === at)); }, { passive: true });
+  dots.forEach((d, i) => d.addEventListener('click', () => row.scrollTo({ left: width() * i / last, behavior: calm() ? 'auto' : 'smooth' })));
+}
 function bindHeart(el) {
   const btn = $('.heart', el); if (!btn) return;
   btn.addEventListener('click', () => tapHeart(btn));
@@ -260,13 +272,13 @@ function home() {
         <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span>
           <button type="button" class="chip chip-ic" id="theme" aria-label="${darkNow() ? 'Switch to light theme' : 'Switch to dark theme'}" title="${darkNow() ? 'Light theme' : 'Dark theme'}">${ico(darkNow() ? I.sun : I.moon)}</button></div></div>
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Puzzle ${lv} of 365</small><h1>Hi, @${esc(S.me.username)}</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
-      ${lifeBanner(myRows(), t, KIT.life)}${mysteryBanner()}<div class="cards">${levelCard}${timeCard}</div><div id="champs"></div>
+      ${banners([lifeBanner(myRows(), t, KIT.life), mysteryBanner()].filter(Boolean))}<div class="cards">${levelCard}${timeCard}</div><div id="champs"></div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${days.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i><em class="l ${anyLevel(d, H) ? 'on' : ''}"></em><em class="t ${H[d]?.time ? 'on' : ''}"></em></i></div>`).join('')}</div>
       <p class="next">Next puzzle in <b id="cd">${untilMidnight()}</b></p>
-      <footer class="more">Like Petdoku? <a href="https://navs-app-studio.web.app/" target="_blank" rel="noopener">More apps from the developer</a></footer>`,
+      <footer class="more">${launched() ? `<a href="${mysteryUrl()}">Play Petdoku Mystery</a><br>` : ''}Like Petdoku? <a href="https://navs-app-studio.web.app/" target="_blank" rel="noopener">More apps from the developer</a></footer>`,
     bind(el) {
-      bindHeart(el);
+      bindHeart(el); bindBanners(el);
       champions($('#champs', el), { be: S.be, today: t, me: S.me.uid, id: 'pet', games: RANK_GAMES, min: rankMin(), recap: (p) => seasonRecap(myRows(), p, KIT) });
       $('#theme', el).addEventListener('click', (e) => toggleTheme(e.currentTarget));
       el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys

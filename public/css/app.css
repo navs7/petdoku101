@@ -396,6 +396,13 @@ p { margin: 0; text-wrap: pretty; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .mb .cat, .heart svg { animation: none !important; } }
 
+/* two or more banners on Home: one row to swipe, a dot for each. The row reaches the screen's edges, so nothing is cut off mid-swipe */
+.caro { display: flex; gap: 12px; margin: -4px -16px 0; padding: 4px 16px 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } /* no overscroll-behavior: with it, a right swipe on the first banner leaves the page in Chrome */
+.caro::-webkit-scrollbar { display: none; }
+.caro > * { flex: 0 0 100%; margin: 0; scroll-snap-align: center; scroll-snap-stop: always; box-shadow: none; } .caro > .lifeb { box-shadow: inset 0 0 0 2px #D32F45; }
+.cdots { display: flex; justify-content: center; margin-bottom: 4px; } .cdots button { padding: 9px 5px; }
+.cdots button::before { content: ''; display: block; width: 8px; height: 8px; border-radius: 99px; background: var(--ink2); opacity: .4; transition: width .2s var(--ease); } .cdots [aria-pressed="true"]::before { width: 20px; background: var(--accent); opacity: 1; }
+
 /* ---------- Ranks: the More menu. It sits outside .filt, which scrolls sideways and would cut it off ---------- */
 .filtbox { position: relative; z-index: 5; }
 .morebtn { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }

@@ -48,7 +48,7 @@ Everyone gets the same board each day.
 
 ## Petdoku Mystery
 
-A second daily game at `/mystery`, opened from the banner on Petdoku's home screen: **who took the treats?** (Live from 1 January 2027, 6:00 IST. Until then the
+A second daily game at `/mystery`, opened from the link at the bottom of Petdoku's home screen, and until 10 January 2027 also from a banner at its top: **who took the treats?** (Live from 1 January 2027, 6:00 IST. Until then the
 banner says it is coming soon and collects hearts from all players.)
 
 - Every pet was in one square of the house, one per row and column. Tables, shelves, plants and boxes block a square; rugs, cushions and baskets do not. Each pet has one clue. The owner of the treats is always your own pet, and shared a room with exactly one other pet: the thief.

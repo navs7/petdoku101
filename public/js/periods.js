@@ -59,6 +59,17 @@ export function seasonTally(rows, p) {
     fastest: list.length ? Math.min(...list.map((r) => r.ms)) : 0,
     goals: Object.keys(GOALS).filter((k) => t[k] >= GOALS[k]).length };
 }
+// The reward for every STREAK days in a row of one season: an extra life on the next day, if that is in the same season.
+// Null, or { when: 'today' (usable on `day`) or 'tomorrow' (`day` completed the streak), n: the days in a row }.
+export const STREAK = 10;
+export function extraLife(rows, day) {
+  const p = seasonOn(day); if (!p) return null;
+  const played = new Set(rows.map((r) => r.date));
+  const run = (d) => { let n = 0; while (d >= p.from && played.has(d)) { n++; d = addDays(d, -1); } return n; };
+  const past = run(addDays(day, -1)), now = run(day);
+  if (past && past % STREAK === 0) return { when: 'today', n: past };
+  return now && now % STREAK === 0 && day < p.to ? { when: 'tomorrow', n: now } : null;
+}
 // The season whose recap is offered on `day`: it ended in the last seven days, or no new one has started yet.
 export function recapSeason(day) {
   const p = periodOf('season', addDays(day, -7));

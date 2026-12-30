@@ -5,9 +5,9 @@ import { nextHint, applyHint, unitCells } from './hints.js';
 import { createBackend, ls } from './backend.js';
 import { $, app, esc, ico, I, $$, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched } from './ui.js';
 import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champions } from './champs.js';
-import { periodOf, seasonBadges } from './periods.js';
+import { periodOf, seasonBadges, extraLife } from './periods.js';
 import { isMissing, addResults } from './compare.js';
-import { compare, mePage, linkGoogle, levelOf, unlocked, forgetEntries, seasonRecap, SEASON_SLIDE } from './stats.js';
+import { compare, mePage, linkGoogle, levelOf, unlocked, forgetEntries, seasonRecap, lifeBanner, SEASON_SLIDE } from './stats.js';
 
 // ---------------- state ----------------
 const S = {
@@ -62,7 +62,9 @@ function resend() {
   })().finally(() => { resending = null; }));
 }
 const LIVES = 3;
-const hearts = (left) => `<div class="lives" aria-label="${left} of ${LIVES} lives left">${[...Array(LIVES)].map((_, k) => `<i class="${k < left ? 'on' : ''}">♥</i>`).join('')}</div>`;
+// Lives in a ranked game of `date`: one more on the day after a 10-day streak. Other players and shared messages always see three.
+const livesOn = (date) => LIVES + (extraLife(myRows(), date)?.when === 'today' ? 1 : 0);
+const hearts = (left, of = LIVES) => `<div class="lives" aria-label="${left} of ${of} lives left">${[...Array(of)].map((_, k) => `<i class="${k < left ? 'on' : ''}">♥</i>`).join('')}</div>`;
 // small inline hearts (leaderboard rows): lives left after `mistakes` wrong guesses
 const heartsLeft = (mistakes) => { const left = Math.max(0, LIVES - (mistakes || 0)); return `<span class="hl" role="img" aria-label="${left} of ${LIVES} lives left">${[...Array(LIVES)].map((_, k) => `<i class="${k < left ? 'on' : ''}">♥</i>`).join('')}</span>`; };
 // Score Attack has three levels a day (easy, moderate, hard); each is its own game with its own saved
@@ -258,7 +260,7 @@ function home() {
         <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span>
           <button type="button" class="chip chip-ic" id="theme" aria-label="${darkNow() ? 'Switch to light theme' : 'Switch to dark theme'}" title="${darkNow() ? 'Light theme' : 'Dark theme'}">${ico(darkNow() ? I.sun : I.moon)}</button></div></div>
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Puzzle ${lv} of 365</small><h1>Hi, @${esc(S.me.username)}</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
-      ${mysteryBanner()}<div id="champs"></div><div class="cards">${levelCard}${timeCard}</div>
+      ${lifeBanner(myRows(), t, KIT.life)}${mysteryBanner()}<div id="champs"></div><div class="cards">${levelCard}${timeCard}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${days.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i><em class="l ${anyLevel(d, H) ? 'on' : ''}"></em><em class="t ${H[d]?.time ? 'on' : ''}"></em></i></div>`).join('')}</div>
       <p class="next">Next puzzle in <b id="cd">${untilMidnight()}</b></p>
@@ -487,7 +489,8 @@ function myGames() {
 const myRows = () => Object.values(myGames()).flat();
 // This game's words on the Me page and in the season recap.
 const KIT = { brand: 'Petdoku', url: location.origin + '/', games: [...LEVELS.map((k) => [k, DIFFS[k].name]), ['time', 'Time']], clean: 'Spotless', wrong: 'Wrong pets',
-  goals: { days: 'Solve on 20 days', clean: '10 spotless solves (no wrong pets, no hints)', hard: 'Solve 5 Hard boards' }, guide: 'Rules, hints, scoring and seasons' };
+  goals: { days: 'Solve on 20 days', clean: '10 spotless solves (no wrong pets, no hints)', hard: 'Solve 5 Hard boards' }, guide: 'Rules, hints, scoring and seasons',
+  life: { tomorrow: 'Come back tomorrow for an extra life in every game.', today: '4 lives in every game, today only.' } };
 const RANKS = ['Pet Pal', 'Sniffer', 'Tracker', 'Puzzler', 'Whisker Pro', 'Pawster', 'Brain Cat', 'Grand Pet', 'Legend', 'Pet Master'];
 function badgeList(u, by, H) { // keep the number a multiple of four
   const all = Object.values(by).flat(), perfect = all.filter((r) => !r.mistakes && !r.hints).length;
@@ -591,6 +594,7 @@ function startGame(mode, date, diff) {
     G = {
       mode, date, level, diff, cfg, n, regions: p.regions, solution: p.solution,
       cells: ok ? sv.cells.map((v, i) => (v === 2 && p.solution[(i / n) | 0] !== i % n ? 3 : v)) : new Array(n * n).fill(0), ms: ok ? Math.min(MAX_MS, sv.ms + away) : 0, mistakes: ok ? sv.mistakes : 0, hints: ok ? sv.hints : 0, hintPaid: ok ? sv.hintPaid ?? -1 : -1,
+      lives: Math.max(date === S.today ? livesOn(date) : LIVES, (ok && sv.lives) || 0), // a game started with an extra life keeps it after midnight
       undo: [], paused: !!(ok && sv.paused), done: false, practice: date !== S.today, last: now, pop: -1,
     };
     renderGame();
@@ -605,7 +609,7 @@ function startGame(mode, date, diff) {
 function persist() {
   if (!G || G.done) return;
   tick();
-  ls.set(gKey(G.mode, G.date, G.diff), { cells: G.cells, ms: G.ms, at: G.last, paused: G.paused, mistakes: G.mistakes, hints: G.hints, hintPaid: G.hintPaid, diff: G.diff });
+  ls.set(gKey(G.mode, G.date, G.diff), { cells: G.cells, ms: G.ms, at: G.last, paused: G.paused, mistakes: G.mistakes, hints: G.hints, hintPaid: G.hintPaid, lives: G.lives, diff: G.diff });
 }
 
 // Cell values: 0 empty, 1 white ✕ note, 2 correct pet (locked), 3 wrong pet = red ✕ (locked, cost a life).
@@ -649,7 +653,7 @@ function paint() {
   }
   $('#bd').innerHTML = b; G.pop = -1;
   const placed = cells.filter((v) => v === 2).length, pen = G.mode === 'level' ? '−50 pts each' : '+15 s each';
-  $('#st').innerHTML = `<span>Pets <b>${placed}/${n}</b></span><span class="lives" aria-label="${LIVES - G.mistakes} of ${LIVES} lives left">${[0, 1, 2].map((k) => `<i class="${k < LIVES - G.mistakes ? 'on' : ''}">♥</i>`).join('')} <small style="font-weight:500">${pen}</small></span><span>Hints <b>${G.hints}</b></span>`;
+  $('#st').innerHTML = `<span>Pets <b>${placed}/${n}</b></span><span class="lives" aria-label="${G.lives - G.mistakes} of ${G.lives} lives left">${[...Array(G.lives)].map((_, k) => `<i class="${k < G.lives - G.mistakes ? 'on' : ''}">♥</i>`).join('')} <small style="font-weight:500">${pen}</small></span><span>Hints <b>${G.hints}</b></span>`;
   const hc = $('#hc'); hc.hidden = !G.hints; hc.textContent = G.hints;
 }
 function setPaused(p) {
@@ -710,7 +714,7 @@ function tap(i) {
     if (right) buzz(12); else { G.mistakes++; buzz(60); }
     paint(); persist();
     if (right && G.cells.filter((v) => v === 2).length < G.n) { sparkle(i); praise(i); } // the last pet gets the win wave instead
-    if (G.mistakes >= LIVES) return gameOver();
+    if (G.mistakes >= G.lives) return gameOver();
     return checkWin();
   }
   G.lt = { i, t: now };
@@ -781,18 +785,18 @@ function endHint(apply) {
 
 function gameOver() {
   tick(); G.done = true; stopTimer(); // tap() has just drawn the board, with the last red ✕ shaking
-  const { mode, date, practice, diff } = G;
+  const { mode, date, practice, diff, lives } = G;
   localStorage.removeItem(gKey(mode, date, diff));
-  if (!practice) ls.set(lostKey(mode, date, diff), { ms: Math.round(G.ms), level: G.level, diff });
+  if (!practice) ls.set(lostKey(mode, date, diff), { ms: Math.round(G.ms), level: G.level, lives, diff });
   buzz([80, 40, 80]);
-  setTimeout(() => gameOverSheet(mode, date, false, practice, diff), 700);
+  setTimeout(() => gameOverSheet(mode, date, false, practice, diff, lives), 700);
 }
-function gameOverSheet(mode, date, fromHome, practice, diff) {
+function gameOverSheet(mode, date, fromHome, practice, diff, lives = lostOf(mode, date, diff)?.lives || LIVES) {
   const s = sheet(`<div class="win">
       ${pet(S.me.avatar || 0, 'win-cat')}<h2>Out of lives</h2>
-      ${hearts(0)}
+      ${hearts(0, lives)}
       <p class="sub">${mode === 'level' ? 'Score Attack · ' + lvlName(lvlCfg(date, diff, practice ? null : lostOf(mode, date, diff))) : 'Time Attack'} · Puzzle ${levelFor(date)} · ${fmtDate(date)}</p>
-      <p class="sub">${practice ? 'That was a practice run, so you can try again.' : 'You used all 3 lives, so today’s ' + (mode === 'level' ? DIFFS[diff].name + ' level' : 'Time Attack') + ' is over for you. A new puzzle arrives at midnight.'}</p>
+      <p class="sub">${practice ? 'That was a practice run, so you can try again.' : 'You used all ' + lives + ' lives, so today’s ' + (mode === 'level' ? DIFFS[diff].name + ' level' : 'Time Attack') + ' is over for you. A new puzzle arrives at midnight.'}</p>
       <div class="acts">${practice ? '<button class="btn" data-retry>Try again</button>' : `<button class="btn" data-share>${ico(I.share, 'width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')}Share result</button>`}<button class="btn ghost" data-close data-home>Done</button></div></div>`);
   s.addEventListener('click', (e) => {
     if (e.target.closest('[data-share]')) share(date, mode, diff);
@@ -826,7 +830,7 @@ async function checkWin() {
   const solved = G, solvedAt = performance.now();
   localStorage.removeItem(gKey(G.mode, G.date, G.diff));
   const { mode, date, cfg, diff } = G, r = scoreFor(mode, cfg, G);
-  const rec = { score: r.score, sortKey: r.sortKey, adj: r.adj, stars: r.stars, ms: Math.round(G.ms), mistakes: G.mistakes, hints: G.hints, level: G.level, practice: G.practice, ...(G.diff ? { diff: G.diff } : {}) };
+  const rec = { score: r.score, sortKey: r.sortKey, adj: r.adj, stars: r.stars, ms: Math.round(G.ms), mistakes: G.mistakes, hints: G.hints, level: G.level, lives: G.lives, practice: G.practice, ...(G.diff ? { diff: G.diff } : {}) };
   const had = new Set(earnedBadges().map((b) => b[1]));
   const h = hist(); (h[date] ||= {})[slot(mode, diff)] = rec; saveHist(h);
   buzz([20, 40, 20]);
@@ -858,12 +862,12 @@ const starNote = (mode, n) => (mode === 'level'
   ? ['', '1 star: 3 or more wrong pets or hints', '2 stars: 1 or 2 wrong pets or hints', '3 stars: no wrong pets and no hints'][n]
   : ['', '1 star: final time of 4:00 or more', '2 stars: final time under 4:00', '3 stars: final time under 1:30'][n]) || '';
 async function resultSheet(mode, date, d, fromHome, diff, fresh = []) {
-  const ranked = !d.practice && date === S.today;
+  const ranked = !d.practice && date === S.today, lives = d.practice ? d.lives || LIVES : livesOn(date); // ranked: by date, because results loaded from the server have no `lives`
   const s = sheet(`<div class="win">
       ${pet(S.me.avatar || 0, 'win-cat')}<h2>${fromHome ? 'Already solved' : 'Purr-fect!'}</h2>
       <div class="stars">${[1, 2, 3].map((n) => ico(I.star, `class="${n <= d.stars ? 'on' : ''}" style="animation-delay:${n * 120}ms"`)).join('')}</div>
       <p class="starnote">${starNote(mode, d.stars)}</p>
-      ${hearts(Math.max(0, LIVES - d.mistakes))}
+      ${hearts(Math.max(0, lives - d.mistakes), lives)}
       <p class="sub">${mode === 'level' ? 'Score Attack · ' + lvlName(lvlCfg(date, diff, d)) : 'Time Attack'} · Puzzle ${d.level} · ${fmtDate(date)}${ranked ? '' : ' · practice'}</p>
       <div class="facts"><div><b>${mode === 'level' ? d.score : fmtTime(d.adj)}</b><span>${mode === 'level' ? 'points' : 'final time'}</span></div><div><b>${fmtTime(d.ms)}</b><span>solve time</span></div><div><b>${d.hints}</b><span>${d.hints === 1 ? 'hint used' : 'hints used'}</span></div></div>
       ${calcHtml(mode, mode === 'level' ? lvlCfg(date, diff, d) : null, d)}
@@ -945,7 +949,7 @@ const HOW = [
     } },
   { t: 'No touching', p: 'Pets can’t sit next to each other, not even diagonally. A wrong pet turns into a red ✕.',
     art: () => mini({ pets: [1], bad: [6] }) },
-  { t: 'Three lives', p: 'Every wrong pet costs a heart. Lose all three and today’s game is over, so think before you place.',
+  { t: 'Three lives', p: 'Every wrong pet costs a heart. Lose all three and today’s game is over, so think before you place. Solve on 10 days in a row in a season and you get a 4th life in every game the next day.',
     art: () => `<div class="cycle lives big"><i class="on">♥</i><i class="on">♥</i><i>♥</i></div>` },
   { t: 'Tap to play', p: 'Tap once for a ✕ to rule a tile out (tap again to remove it). Double-tap to place a pet: if it is right it stays, if it is wrong it becomes a red ✕ and costs a life. Pets and red ✕ are final; Undo and Clear only remove white ✕ notes.',
     art: () => {

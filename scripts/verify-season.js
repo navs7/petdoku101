@@ -1,6 +1,6 @@
 // Checks the season calendar, the leaderboard periods and that every pet has an accessory for each season.
 import { seasonFor, greeting, costume, SEASONS } from '../public/js/season.js';
-import { THEMES, seasonOn, periodOf, before, after, justEnded, seasonDay, seasonTally, seasonBadges, recapSeason } from '../public/js/periods.js';
+import { THEMES, seasonOn, periodOf, before, after, justEnded, seasonDay, seasonTally, seasonBadges, recapSeason, extraLife } from '../public/js/periods.js';
 import { addDays } from '../public/js/puzzle.js';
 import { readFileSync } from 'node:fs';
 import { ANIMALS } from '../public/js/pets.js';
@@ -75,6 +75,28 @@ expect('all seven', badge(THEMES.flatMap((_, i) => play(addDays('2027-01-02', i 
 const tally = seasonTally([...play('2027-01-02', 2), ...play('2027-01-03', 1, { score: 250, ms: 30000 }), ...play('2027-02-21', 1, { score: 999 })], frost);
 expect('season tally', [tally.solved, tally.days, tally.points, ...tally.best, tally.fastest].join(' '), '3 2 450 2027-01-03 350 30000');
 for (const [day, want] of [['2026-12-30', null], ['2027-01-02', null], ['2027-02-20', null], ['2027-02-21', '2027-01-02'], ['2027-02-27', '2027-01-02'], ['2027-02-28', null], ['2027-12-17', null], ['2027-12-18', '2027-10-29'], ['2028-01-01', '2027-10-29'], ['2028-01-02', null]]) expect(`recap on ${day}`, recapSeason(day)?.from ?? null, want);
+
+// ---- the extra life for 10 days in a row ----
+const life = (rows, day) => { const x = extraLife(rows, day); return x ? `${x.when} ${x.n}` : 'none'; };
+const ten = play('2027-01-05', 10); // 5 to 14 January
+expect('9 days', life(play('2027-01-05', 9), '2027-01-13'), 'none');
+expect('the 10th day', life(ten, '2027-01-14'), 'tomorrow 10');
+expect('the day after, before playing', life(ten, '2027-01-15'), 'today 10');
+expect('the day after, once played', life(play('2027-01-05', 11), '2027-01-15'), 'today 10');
+expect('two days after', life(play('2027-01-05', 11), '2027-01-16'), 'none');
+expect('not used, one day missed', life(ten, '2027-01-16'), 'none');
+expect('20 days', life(play('2027-01-05', 20), '2027-01-24') + ', ' + life(play('2027-01-05', 20), '2027-01-25'), 'tomorrow 20, today 20');
+expect('a gap starts the count again', life([...play('2027-01-05', 9), ...play('2027-01-15', 9)], '2027-01-23'), 'none');
+expect('10 days after a gap', life([...play('2027-01-05', 9), ...play('2027-01-15', 10)], '2027-01-24'), 'tomorrow 10');
+expect('several games on one day are one day', life([...play('2027-01-05', 9), ...play('2027-01-05', 9, { game: 'hard' })], '2027-01-13'), 'none');
+expect('days before the season do not count', life(play('2026-12-25', 17), '2027-01-10'), 'none');
+expect('first reward of the first season', life(play('2026-12-25', 18), '2027-01-11') + ', ' + life(play('2026-12-25', 18), '2027-01-12'), 'tomorrow 10, today 10');
+expect('40 days', life(play('2027-01-02', 40), '2027-02-11'), 'today 40');
+expect('earned on day 49, used on day 50', life(play('2027-02-10', 10), '2027-02-19') + ', ' + life(play('2027-02-10', 10), '2027-02-20'), 'tomorrow 10, today 10');
+expect('earned on day 50: nothing', life(play('2027-01-02', 50), '2027-02-20') + ', ' + life(play('2027-01-02', 50), '2027-02-21'), 'none, none');
+expect('the next season counts from zero', life(play('2027-01-02', 60), '2027-03-02') + ', ' + life(play('2027-01-02', 60), '2027-03-03'), 'tomorrow 10, today 10');
+expect('outside the seasons', life(play('2027-12-18', 12), '2027-12-28'), 'none');
+expect('over 29 February', life(play('2028-02-21', 10), '2028-03-01') + ', ' + life(play('2028-02-21', 10), '2028-03-02'), 'tomorrow 10, today 10');
 
 for (const s of SEASONS) ANIMALS.forEach((a, i) => { const svg = costume(s, i); expect(`${s} costume for ${a.n}`, /<path/.test(svg) && !/undefined|NaN/.test(svg), true); });
 

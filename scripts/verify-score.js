@@ -3,7 +3,7 @@ import { scoreFor, scoreParts, DIFFS } from '../public/js/puzzle.js';
 
 let n = 0, failed = 0;
 for (const mode of ['level', 'time']) for (const cfg of Object.values(DIFFS)) {
-  for (const ms of [0, 749.6, 34200, 42000.4, 299999.7, 300000, 900000]) for (const mistakes of [0, 1, 2]) for (const hints of [0, 1, 5, 20]) {
+  for (const ms of [0, 749.6, 34200, 42000.4, 299999.7, 300000, 900000]) for (const mistakes of [0, 1, 2, 3]) for (const hints of [0, 1, 5, 20]) {
     const r = scoreFor(mode, cfg, { ms, mistakes, hints });
     const { lines, total } = scoreParts(mode, cfg, { ...r, ms: Math.round(ms), mistakes, hints });
     const sum = lines.reduce((t, [, v]) => t + v, 0);

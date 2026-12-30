@@ -4,7 +4,7 @@ import { dateKey, parseKey, addDays, fmtTime } from './puzzle.js';
 import { ANIMALS, pet } from './pets.js';
 import { ls } from './backend.js';
 import { $, $$, esc, ico, I, fmtDate, toast, sheet, shareSheet, runner, NO_PLAYER, IN_APP } from './ui.js';
-import { DAYS, GOALS, THEMES, periodOf, seasonOn, seasonDay, seasonTally, recapSeason } from './periods.js';
+import { DAYS, GOALS, THEMES, periodOf, seasonOn, seasonDay, seasonTally, recapSeason, extraLife } from './periods.js';
 import { GAMES, h2h, dir, rel } from './compare.js';
 
 // Link this player to Google. `done` runs after a plain link; a Google account that already has a player switches to
@@ -28,6 +28,12 @@ export const unlocked = (fresh) => (fresh.length ? `<div class="unlock"><b>${fre
 // The slide about seasons, for both how-tos.
 export const SEASON_SLIDE = { t: 'Seven seasons a year', p: 'A season lasts 50 days. The first starts on 2 January. Each brings a new look, its own leaderboard and champions, three goals and a badge for playing 20 days. Season points start from zero every time; your total points, level and streak carry on. Your season is on the <b>Me</b> tab.',
   art: () => `<div class="seas">${THEMES.map((t) => `<span><i>${t.icon}</i>${t.name}</span>`).join('')}</div>` };
+
+// Home: the strip about the extra life for a 10-day streak, on the day it is earned and the day it can be used. words: the game's KIT.life.
+export function lifeBanner(rows, today, words) {
+  const x = extraLife(rows, today);
+  return x ? `<section class="lifeb" aria-label="Extra life"><i aria-hidden="true">♥</i><p><b>${x.when === 'today' ? 'Extra life today' : `${x.n} days in a row this season!`}</b>${words[x.when]}</p></section>` : '';
+}
 
 const box = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
 const goalRows = (t, goals) => `<div class="goals">${Object.keys(GOALS).map((k) => { const n = Math.min(t[k], GOALS[k]), done = n === GOALS[k]; return `<div class="${done ? 'on' : ''}"><span>${goals[k]}</span><em>${done ? '✓ Done' : n + ' of ' + GOALS[k]}</em><i style="--p:${n / GOALS[k]}"></i></div>`; }).join('')}</div>`;

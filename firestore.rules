@@ -178,7 +178,7 @@ service cloud.firestore {
         && d.date == dayId[0:10]
         && d.level is int && d.level >= 1 && d.level <= 365
         && d.ms is int && d.ms >= 0 && d.ms <= 86400000
-        && d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 2
+        && d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 3 // a win with 3 is possible on an extra-life day
         && d.hints is int && d.hints >= 0 && d.hints <= 200
         && d.stars is int && d.stars >= 1 && d.stars <= 3
         && validAvatar(d.avatar)

@@ -5,9 +5,9 @@ import { pet, mountSprite, ANIMALS } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { createBackend, MYSTERY, ls } from './backend.js';
 import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, TEST_HOST } from './ui.js';
-import { compare, mePage, linkGoogle, unlocked, levelOf, forgetEntries, seasonRecap, SEASON_SLIDE } from './stats.js';
+import { compare, mePage, linkGoogle, unlocked, levelOf, forgetEntries, seasonRecap, lifeBanner, SEASON_SLIDE } from './stats.js';
 import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champions } from './champs.js';
-import { periodOf, seasonBadges } from './periods.js';
+import { periodOf, seasonBadges, extraLife } from './periods.js';
 import { isMissing } from './compare.js';
 import * as M from './mystery-rules.js';
 import { furniture, pieceArt, FLOORS, labelCell } from './mystery-art.js';
@@ -162,7 +162,7 @@ function home() {
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Case ${levelFor(t)} of 365</small><h1>Who took the treats?</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
       <p class="sub">Use the clues to place every pet. The thief was alone in a room with the owner of the treats.</p>
       ${house()}</div>
-      <div id="champs"></div><div class="files">${LEVELS.map(levelCard(t)).join('')}</div>
+      ${lifeBanner(rows(), t, KIT.life)}<div id="champs"></div><div class="files">${LEVELS.map(levelCard(t)).join('')}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${week.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i>${LEVELS.map((lv) => `<em class="l ${H[d]?.[lv] ? 'on' : ''}"></em>`).join('')}</i></div>`).join('')}</div>
       <p class="next">Next cases in <b id="cd">${untilMidnight()}</b></p>
@@ -253,7 +253,8 @@ function calcHtml(lv, r) {
 const rows = () => Object.entries(hist()).flatMap(([date, d]) => LEVELS.filter((lv) => d[lv] && !d[lv].practice).map((game) => ({ ...d[game], date, game })));
 // This game's words on the Me page and in the season recap.
 const KIT = { brand: 'Petdoku Mystery', url: location.origin + '/mystery', games: GAMES, clean: 'Spotless', wrong: 'Wrong answers',
-  goals: { days: 'Solve on 20 days', clean: 'Solve 10 cases first try, without hints', hard: 'Solve 5 Hard cases' }, guide: 'Rules, clues, hints and seasons' };
+  goals: { days: 'Solve on 20 days', clean: 'Solve 10 cases first try, without hints', hard: 'Solve 5 Hard cases' }, guide: 'Rules, clues, hints and seasons',
+  life: { tomorrow: 'Come back tomorrow for a free wrong answer in every case.', today: 'Your first wrong answer in each case is free, today only.' } };
 const clean = (l) => l.filter((r) => !r.mistakes && !r.hints).length;
 const TITLES = ['Rookie', 'Snoop', 'Lookout', 'Sleuth', 'Investigator', 'Detective', 'Sergeant', 'Inspector', 'Chief Inspector', 'Master Detective'];
 function badges() { // emoji, name, how to earn, progress, goal. Keep the number a multiple of four.
@@ -305,8 +306,8 @@ const board = () => ({ pos: G.pos, notes: G.notes, x: G.x });
 function persist() {
   if (!G || G.done) return;
   tick();
-  const { ms, paused, mistakes, hints, hintPaid, badPaid, out, wrong, sel } = G;
-  ls.set(gameKey(G.date, G.lv), { ...board(), ms, at: G.last, paused, mistakes, hints, hintPaid, badPaid, out, wrong, sel });
+  const { ms, paused, mistakes, hints, hintPaid, badPaid, out, wrong, free, sel } = G;
+  ls.set(gameKey(G.date, G.lv), { ...board(), ms, at: G.last, paused, mistakes, hints, hintPaid, badPaid, out, wrong, free, sel });
 }
 async function startGame(date, lv) {
   dropKind('game'); addLayer(quitGame, 'game');
@@ -325,7 +326,7 @@ async function startGame(date, lv) {
   G = {
     p, date, lv, level: levelFor(date), practice: date !== S.today, undo: [], done: false, last: now, xm: false, pop: -1,
     pos: ok ? sv.pos : p.sol.map(() => null), notes: ok ? sv.notes : blank(), x: ok ? sv.x : [], out: ok ? sv.out : blank(),
-    ms: ok ? Math.min(MAX_MS, sv.ms + away) : 0, paused: ok && sv.paused, mistakes: ok ? sv.mistakes : 0, hints: ok ? sv.hints : 0, hintPaid: ok ? sv.hintPaid : -1, badPaid: ok ? sv.badPaid : '', wrong: ok ? sv.wrong : '', sel: ok ? sv.sel : 0,
+    ms: ok ? Math.min(MAX_MS, sv.ms + away) : 0, paused: ok && sv.paused, mistakes: ok ? sv.mistakes : 0, hints: ok ? sv.hints : 0, hintPaid: ok ? sv.hintPaid : -1, badPaid: ok ? sv.badPaid : '', wrong: ok ? sv.wrong : '', free: ok && !!sv.free, sel: ok ? sv.sel : 0,
   };
   const quit = quitOf(date, lv);
   if (quit) { G.ms = quit.ms; G.paused = false; render(); drawPause(); return reveal(); }
@@ -491,10 +492,12 @@ async function submit() {
   if (pos.some((i) => i == null)) return;
   if (pos.join() !== p.sol.join()) {
     const again = G.wrong === pos.join(); G.wrong = pos.join(); // the same answer twice costs once
-    if (!again) G.mistakes = Math.min(M.MAX_WRONG, G.mistakes + 1);
+    // on the day after a 10-day streak the first wrong answer is free: `free` marks it as used, and it is not counted
+    const saved = !again && !G.free && !G.practice && extraLife(rows(), date)?.when === 'today';
+    if (saved) G.free = true; else if (!again) G.mistakes = Math.min(M.MAX_WRONG, G.mistakes + 1);
     persist(); paint(); buzz(60);
     void $('#bd').offsetWidth; $('#bd').classList.add('no');
-    return notQuite(again);
+    return notQuite(again, saved);
   }
   tick(); G.done = true; clearInterval(timer); G.sel = -1; paint(); buzz([20, 40, 20]);
   $('#bd').insertAdjacentHTML('afterend', '<div class="solved-tag" role="status">Case closed!</div>'); celebrate();
@@ -512,12 +515,12 @@ async function submit() {
 }
 
 // Every pet wobbles, not only the wrong ones: which pet is wrong is never given away for free.
-function notQuite(again) {
+function notQuite(again, saved) { // saved: the extra life paid for it
   const { p, mistakes } = G, clash = clashes().size;
   const s = sheet(`<div class="nope"><div class="nopets" aria-hidden="true">${p.pets.slice(0, -1).map((x, k) => `<i style="--k:${k}">${pet(x)}</i>`).join('')}</div>
-    <div class="nome">${pet(p.pets[p.n - 1])}${again ? '' : `<em>−${COST}</em>`}</div>
-    <h2>${again ? 'Same answer as before' : ['The thief got away!', 'Still not right!', 'Not this time!'][(mistakes - 1) % 3]}</h2>
-    <p class="sub">${again ? 'Nothing has changed since your last try, so it costs nothing.' : clash ? 'Some pets share a row or column. They are marked red.' : 'At least one pet is in the wrong place.'} ${many(mistakes, 'wrong answer')} so far.</p>
+    <div class="nome">${pet(p.pets[p.n - 1])}${again ? '' : `<em>${saved ? 'Free' : '−' + COST}</em>`}</div>
+    <h2>${again ? 'Same answer as before' : ['The thief got away!', 'Still not right!', 'Not this time!'][Math.max(0, mistakes - 1) % 3]}</h2>
+    <p class="sub">${again ? 'Nothing has changed since your last try, so it costs nothing.' : clash ? 'Some pets share a row or column. They are marked red.' : 'At least one pet is in the wrong place.'} ${saved ? 'Your extra life covered this one, so it costs nothing and does not count.' : many(mistakes, 'wrong answer') + ' so far.'}</p>
     <div class="acts"><button class="btn" data-close>Keep looking</button><button class="btn ghost" data-hint>Show me a wrong pet · −${COST} pts</button></div></div>`);
   s.addEventListener('click', (e) => { if (e.target.closest('[data-hint]')) { s.remove(); hint(); } });
 }
@@ -583,7 +586,7 @@ const HOW = [
   { t: 'Read the clues', p: '<b>Beside</b> means left, right, above or below, in the same room. A wall in between does not count. <b>North</b> is any row higher up, <b>west</b> any column to the left. A <b>corner</b> is where two walls of a room meet.', art: () => mini(['aab', 'aab', 'aab'], { obj: { 4: 'P' }, ok: [1, 3, 7], x: [5] }) },
   { t: 'Find the thief', p: 'The treats were yours: your own pet is always the owner. Exactly one other pet was in the same room. That pet is the thief.', art: () => mini(['aabb', 'aabb', 'aabb', 'aabb'], { obj: { 2: 'K' }, pets: { 1: 2, 4: 3, 11: 5, 14: 8 }, ok: [4] }) },
   { t: 'Tap to play', p: 'Tap a pet’s clue to select it. Tap a square for a note, <b>double tap</b> to place the pet. To take a placed pet off, tap it and then <b>Remove</b>. Cross marks squares you have ruled out. Nothing is final until you submit.', art: () => mini(['aaa', 'aaa', 'aaa'], { obj: { 8: 'R' }, pets: { 4: 0 }, x: [1, 3, 5, 7] }) },
-  { t: 'Submit your answer', p: `Place every pet, then submit. Mistakes are not marked before that. A wrong answer costs ${COST} points and does not say which pet is wrong. A hint explains the next step and also costs ${COST}. Faster solves earn up to 200 extra. Stuck? <b>Give up</b> shows the answer, without points. The clock runs until you pause it.`, art: () => pet(0) },
+  { t: 'Submit your answer', p: `Place every pet, then submit. A wrong answer costs ${COST} points and does not say which pet is wrong. After 10 days in a row in a season, the first one in each case is free the next day. A hint also costs ${COST}. Fast solves earn up to 200 extra. <b>Give up</b> shows the answer, without points. The clock runs until you pause it.`, art: () => pet(0) },
   SEASON_SLIDE,
 ];
 const howTo = () => slides(HOW, 'purr:myst:seenHowTo');

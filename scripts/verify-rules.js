@@ -94,7 +94,7 @@ await bad('score above what Moderate can give', { score: 1000, sortKey: 1000 * 1
 await bad('score higher than the solve allows', { score: entry('u2', 'bob', 'level_moderate').score + 40, sortKey: (2000 - entry('u2', 'bob', 'level_moderate').score - 40) * 1e6 });
 await bad('rank key that does not match the score', { sortKey: 1 });
 await bad('negative solve time', { ms: -5, adj: -5 });
-await bad('three wrong pets on a win', { mistakes: 3 });
+await bad('four wrong pets on a win', { mistakes: 4 });
 await bad('score as text', { score: '<img src=x onerror=alert(1)>' });
 await bad('hints as text', { hints: '<script>alert(1)</script>' });
 await bad('avatar as text', { avatar: '"><img src=x onerror=alert(1)>' });
@@ -103,6 +103,10 @@ await bad('wrong level name for the board', { diff: 'hard' });
 await bad('Time Attack rank key below the real time', { sortKey: 1 }, 'level_hard');
 await expect(D, 'Time Attack: adjusted time without penalties', 'u1', [create(`days/${TODAY}_time/entries/u1`, entry('u1', 'alice', 'time', { mistakes: 2, hints: 2, set: { adj: 1000, sortKey: 1000, score: 997 } }))]);
 await expect(D, 'not signed in', 'ANON', [create(`days/${TODAY}_time/entries/ANON`, entry('ANON', 'alice', 'time'))]);
+await expect(A, 'win with three wrong pets (extra-life day)', 'u2', [create(`days/${TODAY}_level_moderate/entries/u2`, entry('u2', 'bob', 'level_moderate', { mistakes: 3 }))]);
+const wrongPets = (mistakes) => [create(`days/${day(-1)}_time/entries/u1`, entry('u1', 'alice', 'time', { mistakes, date: day(-1) }))];
+await expect(D, 'Time Attack win with four wrong pets', 'u1', wrongPets(4));
+await expect(A, 'Time Attack win with three wrong pets', 'u1', wrongPets(3));
 
 // ---- a result sent late, after a newer day was recorded ----
 await expect(A, 'third player signs up', 'u3', signUp('u3', 'carol'));

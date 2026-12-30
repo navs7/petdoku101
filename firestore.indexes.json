@@ -6,6 +6,28 @@
   { "collectionGroup": "solves", "queryScope": "COLLECTION_GROUP", "fields": [
     { "fieldPath": "uid", "order": "ASCENDING" },
     { "fieldPath": "date", "order": "ASCENDING" }
+  ] },
+  { "collectionGroup": "entries", "queryScope": "COLLECTION_GROUP", "fields": [
+    { "fieldPath": "uid", "order": "ASCENDING" },
+    { "fieldPath": "date", "order": "ASCENDING" },
+    { "fieldPath": "score", "order": "ASCENDING" }
+  ] },
+  { "collectionGroup": "entries", "queryScope": "COLLECTION_GROUP", "fields": [
+    { "fieldPath": "uid", "order": "ASCENDING" },
+    { "fieldPath": "diff", "order": "ASCENDING" },
+    { "fieldPath": "date", "order": "ASCENDING" },
+    { "fieldPath": "score", "order": "ASCENDING" }
+  ] },
+  { "collectionGroup": "entries", "queryScope": "COLLECTION_GROUP", "fields": [
+    { "fieldPath": "uid", "order": "ASCENDING" },
+    { "fieldPath": "mode", "order": "ASCENDING" },
+    { "fieldPath": "date", "order": "ASCENDING" },
+    { "fieldPath": "score", "order": "ASCENDING" }
+  ] },
+  { "collectionGroup": "solves", "queryScope": "COLLECTION_GROUP", "fields": [
+    { "fieldPath": "uid", "order": "ASCENDING" },
+    { "fieldPath": "date", "order": "ASCENDING" },
+    { "fieldPath": "score", "order": "ASCENDING" }
   ] }
 ], "fieldOverrides": [
   { "collectionGroup": "entries", "fieldPath": "uid", "indexes": [

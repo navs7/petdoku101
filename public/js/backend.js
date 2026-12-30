@@ -47,6 +47,9 @@ export const cleanUser = (u = {}) => ({
   streak: int(u.streak, 0, 1e5), bestStreak: int(u.bestStreak, 0, 1e5), totalPoints: int(u.totalPoints, 0, 1e9), solved: int(u.solved, 0, 1e6),
 });
 
+// Leaderboard rows for a stretch of days: each player with their points and games in it.
+const topOf = (rows) => rows.filter((u) => u.games).sort((a, b) => b.points - a.points || a.games - b.games).slice(0, 50);
+
 // ---------------- Local demo ----------------
 function localBackend(game) {
   const users = () => ls.get('purr:users', {}), clean = (e) => cleanEntry(e, game.maxWrong);
@@ -87,6 +90,12 @@ function localBackend(game) {
       return out;
     },
     async season() { return Object.values(users()).filter((u) => !game.stats || own()[u.uid]).map((u) => cleanUser(withStats(u))).sort((a, b) => b.totalPoints - a.totalPoints).slice(0, 50); },
+    async totals(from, to, only = '') {
+      return topOf(await Promise.all(Object.values(users()).map(async (u) => {
+        const got = (await this.entriesOf(u.uid, from)).filter((e) => e.date <= to && e.game.endsWith(only));
+        return { ...cleanUser(withStats(u)), points: got.reduce((s, e) => s + e.score, 0), games: got.length };
+      })));
+    },
     async hearts() { return ls.get('purr:hearts', 0); },
     async addHearts(n) { ls.set('purr:hearts', ls.get('purr:hearts', 0) + n); },
     async signOut() { ls.set('purr:me', null); me = null; },
@@ -210,6 +219,21 @@ async function firebaseBackend(game) {
       if (!game.stats) return docs.map((d) => cleanUser(d.data()));
       const who = new Map((await profiles(docs.map((d) => d.id))).map((u) => [u.uid, u])); // the stats hold no names
       return docs.filter((d) => who.has(d.id)).map((d) => { const { uid: k, username, avatar } = who.get(d.id); return cleanUser({ ...d.data(), uid: k, username, avatar }); });
+    },
+    // Points per player from `from` to `to`, in all games or in `only` (easy, moderate, hard or time). The server adds up
+    // the results themselves. Everyone who played in that time has a lastDate of `from` or later.
+    // From the server only: offline, getDocs would answer with an empty list instead of an error.
+    // shortcut: about two reads per active player for a list, and Home's podium loads one to four lists per visitor;
+    // past about 60 active players that can use up the free 50,000 reads a day, so store the winners or running totals then.
+    async totals(from, to, only) {
+      const { docs } = await F.getDocsFromServer(F.query(F.collection(db, game.stats || 'users'), F.where('lastDate', '>=', from)));
+      const who = game.stats ? await profiles(docs.map((d) => d.id)) : docs.map((d) => ({ ...cleanUser(d.data()), uid: d.id }));
+      const kind = only ? [F.where(only === 'time' ? 'mode' : 'diff', '==', only)] : [];
+      return topOf(await Promise.all(who.map(async (u) => {
+        const q = F.query(F.collectionGroup(db, game.results), F.where('uid', '==', u.uid), ...kind, F.where('date', '>=', from), F.where('date', '<=', to));
+        const { points, games } = (await F.getAggregateFromServer(q, { points: F.sum('score'), games: F.count() })).data();
+        return { ...u, points: int(points, 0, 1e9), games };
+      })));
     },
     // The shared heart counter of the "coming soon" banner. The rules accept 1 to 500 hearts a write.
     async hearts() { return int((await F.getDoc(F.doc(db, 'counters', 'mysteryHearts'))).data()?.count, 0, 1e12); },

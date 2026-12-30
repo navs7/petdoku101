@@ -6,6 +6,8 @@ import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './sea
 import { createBackend, MYSTERY, ls } from './backend.js';
 import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, TEST_HOST } from './ui.js';
 import { compare, mePage, linkGoogle, unlocked, levelOf, sinceText, forgetEntries } from './stats.js';
+import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champions } from './champs.js';
+import { periodOf } from './periods.js';
 import * as M from './mystery-rules.js';
 import { furniture, pieceArt, FLOORS, labelCell } from './mystery-art.js';
 
@@ -14,7 +16,7 @@ const LAUNCH = '2027-01-01'; // first day with leaderboards
 const LEVELS = Object.keys(M.MYSTERY_LEVELS), COST = 75;
 const DEMO = new URLSearchParams(location.search).has('demo');
 
-const S = { be: null, me: null, tab: 'home', today: dateKey(), rank: { tab: 'easy', date: dateKey() } };
+const S = { be: null, me: null, tab: 'home', today: dateKey(), rank: { tab: 'easy', date: dateKey(), at: dateKey() } };
 let G = null, timer = null, loading = 0;
 const inGame = () => !!G || nav.layers.some((l) => l.kind === 'game');
 const histKey = () => 'purr:myst:hist:' + S.me.uid;
@@ -26,6 +28,7 @@ const gameKey = (date, lv) => `purr:myst:game:${S.me.uid}:${lv}:${date}`;
 const quitKey = (date, lv) => `purr:myst:quit:${S.me.uid}:${lv}:${date}`;
 const quitOf = (date, lv) => (date === S.today ? ls.get(quitKey(date, lv)) : null);
 const lvName = (lv) => { const { name, size } = M.MYSTERY_LEVELS[lv]; return `${name} ${size}×${size}`; };
+const GAMES = LEVELS.map((lv) => [lv, M.MYSTERY_LEVELS[lv].name]);
 const many = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
 const SHARE_ICO = ico(I.share, 'width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"');
 
@@ -46,7 +49,7 @@ async function send(date, lv, rec) {
   catch (e) { if (e.message === 'already') mark(); throw e; }
   finally { inFlight.delete(id); }
   mark();
-  forgetEntries();
+  forgetTotals(); forgetEntries();
 }
 // Ranked results that never reached the server are sent again; the rules accept about a day either side.
 let resending = null;
@@ -155,12 +158,13 @@ function home() {
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Case ${levelFor(t)} of 365</small><h1>Who took the treats?</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
       <p class="sub">Use the clues to place every pet. The thief was alone in a room with the owner of the treats.</p>
       ${house()}</div>
-      <div class="files">${LEVELS.map(levelCard(t)).join('')}</div>
+      <div id="champs"></div><div class="files">${LEVELS.map(levelCard(t)).join('')}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${week.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i>${LEVELS.map((lv) => `<em class="l ${H[d]?.[lv] ? 'on' : ''}"></em>`).join('')}</i></div>`).join('')}</div>
       <p class="next">Next cases in <b id="cd">${untilMidnight()}</b></p>
       <p class="links"><button class="link" data-how>How to play</button><a class="link" href="/${DEMO ? '?demo' : ''}">Play Petdoku</a></p>`,
     bind(el) {
+      champions($('#champs', el), { be: S.be, today: t, me: S.me.uid, id: 'myst', games: GAMES, min: LAUNCH });
       $('#theme', el).addEventListener('click', (e) => toggleTheme(e.currentTarget));
       const shareLv = (b) => shareSheet(shareText(t, b.dataset.shareLv, recOf(t, b.dataset.shareLv)));
       el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys
@@ -201,34 +205,35 @@ function ranks() {
   const R = S.rank, min = LAUNCH < S.today ? LAUNCH : S.today;
   return {
     html: `<h1 class="title">Leaderboard</h1>
-      <div class="filt" role="tablist" aria-label="Leaderboard">${[...LEVELS.map((lv) => [lv, M.MYSTERY_LEVELS[lv].name]), ['all', 'All-time']].map(([k, l]) => `<button role="tab" data-f="${k}" aria-selected="${R.tab === k}">${l}</button>`).join('')}</div>
+      ${filters(GAMES, R.tab)}
       <div id="db"></div><div class="rows" id="rows"></div>`,
     bind(el) {
       let seq = 0, list = [];
       const load = async () => {
-        const token = ++seq, rows = $('#rows', el), all = R.tab === 'all';
+        const token = ++seq, rows = $('#rows', el), all = isSum(R.tab), p = all && R.tab !== 'all' ? periodOf(R.tab, R.at) : null; // all: a list that adds up points
         if (R.date < min) R.date = min; if (R.date > S.today) R.date = S.today;
-        $$('[data-f]', el).forEach((b) => b.setAttribute('aria-selected', b.dataset.f === R.tab));
-        $('#db', el).innerHTML = all ? '<p class="sub">Total points from every ranked case. Tap a player to compare.</p>' : `<div class="datebar"><button class="iconbtn" data-dd="-1" aria-label="Previous day" ${R.date <= min ? 'disabled' : ''}>${ico(I.back)}</button>
+        $('#db', el).innerHTML = all && R.tab !== 'all' ? periodBar(p, min, S.today) : all ? '<p class="sub">Total points from every ranked case. Tap a player to compare.</p>' : `<div class="datebar"><button class="iconbtn" data-dd="-1" aria-label="Previous day" ${R.date <= min ? 'disabled' : ''}>${ico(I.back)}</button>
           <div><b>${R.date === S.today ? 'Today' : fmtDate(R.date)}</b><small>Case ${levelFor(R.date)} · ${lvName(R.tab)}</small></div>
           <button class="iconbtn" data-dd="1" aria-label="Next day" ${R.date >= S.today ? 'disabled' : ''}>${ico(I.fwd)}</button></div>`;
         rows.innerHTML = '';
+        if (all && R.tab !== 'all' && !p) return; // no season yet
         const wait = setTimeout(() => { if (token === seq) rows.innerHTML = runner(); }, 150);
         try {
-          const got = all ? await S.be.season() : await S.be.board(`${R.date}_${R.tab}`);
+          const got = p ? await totals(S.be, p) : all ? await S.be.season() : await S.be.board(`${R.date}_${R.tab}`);
           if (token !== seq) return;
           list = got;
-          rows.innerHTML = got.length ? got.map((u, i) => `<${all && u.uid === S.me.uid ? 'div' : 'button'} class="row ${u.uid === S.me.uid ? 'me' : ''}" ${!all ? `data-row="${i}" aria-expanded="false"` : u.uid === S.me.uid ? '' : `data-cmp="${i}"`} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar)}<span class="nm">@${esc(u.username)}<small>${all ? `${u.solved} solved · ${u.streak} day streak` : `${fmtTime(u.ms)} · ${u.mistakes ? many(u.mistakes, 'wrong answer') : 'first try'}${u.hints ? ' · ' + many(u.hints, 'hint') : ''}`}</small></span><span class="val">${all ? u.totalPoints : u.score}</span></${all && u.uid === S.me.uid ? 'div' : 'button'}>`).join('')
+          rows.innerHTML = got.length ? got.map((u, i) => `<${all && u.uid === S.me.uid ? 'div' : 'button'} class="row ${u.uid === S.me.uid ? 'me' : ''}" ${!all ? `data-row="${i}" aria-expanded="false"` : u.uid === S.me.uid ? '' : `data-cmp="${i}"`} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar)}<span class="nm">@${esc(u.username)}<small>${p ? `${u.games} solved` : all ? `${u.solved} solved · ${u.streak} day streak` : `${fmtTime(u.ms)} · ${u.mistakes ? many(u.mistakes, 'wrong answer') : 'first try'}${u.hints ? ' · ' + many(u.hints, 'hint') : ''}`}</small></span><span class="val">${p ? u.points : all ? u.totalPoints : u.score}</span></${all && u.uid === S.me.uid ? 'div' : 'button'}>`).join('')
             : `<div class="empty">${pet(4)}<p>No one has finished yet.<br>Be the first on the board.</p></div>`;
         } catch { if (token === seq) rows.innerHTML = '<div class="empty"><p>Could not load the scores. Check your connection.</p><button class="btn ghost" data-again>Try again</button></div>'; }
         finally { clearTimeout(wait); }
       };
       el.addEventListener('click', (e) => {
-        const f = e.target.closest('[data-f]'), d = e.target.closest('[data-dd]'), r = e.target.closest('[data-row]'), c = e.target.closest('[data-cmp]');
-        if (c) compare(S, list[+c.dataset.cmp], { games: LEVELS.map((lv) => [lv, M.MYSTERY_LEVELS[lv].name]), clean: 'Solved on the first try' });
-        else if (f) { R.tab = f.dataset.f; load(); } else if (d) { R.date = addDays(R.date, +d.dataset.dd); load(); } else if (e.target.closest('[data-again]')) load();
+        const dp = e.target.closest('[data-dp]'), d = e.target.closest('[data-dd]'), r = e.target.closest('[data-row]'), c = e.target.closest('[data-cmp]');
+        if (c) compare(S, list[+c.dataset.cmp], { games: GAMES, clean: 'Solved on the first try' });
+        else if (dp) { R.at = step(periodOf(R.tab, R.at), +dp.dataset.dp); load(); } else if (d) { R.date = addDays(R.date, +d.dataset.dd); load(); } else if (e.target.closest('[data-again]')) load();
         else if (r) { const u = list[+r.dataset.row], was = r.getAttribute('aria-expanded') === 'true'; $$('.calc', el).forEach((c) => c.remove()); $$('[data-row]', el).forEach((x) => x.setAttribute('aria-expanded', 'false')); if (!was) { r.insertAdjacentHTML('afterend', calcHtml(R.tab, u)); r.setAttribute('aria-expanded', 'true'); if (u.uid !== S.me.uid) r.nextElementSibling.insertAdjacentHTML('afterbegin', `<div class="cfr"><button type="button" class="cmpbtn" data-cmp="${r.dataset.row}">${ico(I.friends)}Compare with @${esc(u.username)}</button></div>`); } }
       });
+      bindFilters(el, (k) => { R.tab = k; R.at = S.today; load(); });
       load();
     },
   };
@@ -542,7 +547,7 @@ async function resultSheet(date, lv, d, fromHome, p, fresh = []) {
       <div class="acts"><button class="btn" data-share>${SHARE_ICO}Share result</button>${ranked ? '<button class="btn ghost" data-lb>See leaderboard</button>' : ''}<button class="btn ghost" data-close data-home>Done</button></div></div>`, () => { if (G?.done) go(S.tab); });
   s.addEventListener('click', (e) => {
     if (e.target.closest('[data-share]')) shareSheet(shareText(date, lv, d));
-    if (e.target.closest('[data-lb]')) { S.rank = { tab: lv, date }; S.tab = 'ranks'; s.remove(); go('ranks'); }
+    if (e.target.closest('[data-lb]')) { S.rank = { tab: lv, date, at: S.today }; S.tab = 'ranks'; s.remove(); go('ranks'); }
   });
   (p ? Promise.resolve(p) : boardOf(date, lv)).then((q) => { const t = M.thiefOf(q); $('#tf', s).innerHTML = `${pet(q.pets[t], 'win-cat')}<p class="thief">${M.petName(q, t)} took the treats!</p>`; }).catch(() => {});
   if (!ranked) return;

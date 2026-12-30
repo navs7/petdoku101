@@ -346,7 +346,7 @@ p { margin: 0; text-wrap: pretty; }
 .filt::-webkit-scrollbar { display: none; }
 .filt button { flex: 1 0 auto; padding: 7px 10px; border-radius: 99px; font: 700 .8rem var(--body); color: var(--ink2); background: transparent; box-shadow: 0 0 0 1.5px var(--line); white-space: nowrap; }
 .filt button.time { margin-left: 4px; }
-.filt button[aria-selected="true"] { background: var(--ink); color: var(--paper); box-shadow: none; }
+.filt button[aria-pressed="true"] { background: var(--ink); color: var(--paper); box-shadow: none; }
 .starnote { color: var(--ink2); font-size: .82rem; margin: -4px 0 8px; }
 
 /* leaderboard loading: pets hopping across a lane, with an indeterminate progress bar */
@@ -389,16 +389,62 @@ p { margin: 0; text-wrap: pretty; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .mb .cat, .heart svg { animation: none !important; } }
 
+/* ---------- Ranks: the More menu. It sits outside .filt, which scrolls sideways and would cut it off ---------- */
+.filtbox { position: relative; z-index: 5; }
+.morebtn { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+.morebtn svg { width: 14px; height: 14px; margin-right: -3px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.moremenu { position: absolute; right: 0; top: calc(100% - 4px); min-width: 172px; padding: 6px; border-radius: 16px; background: var(--card); box-shadow: 0 0 0 1.5px var(--line), 0 14px 30px -12px rgba(43,33,24,.45); }
+.moremenu button { display: block; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 11px; text-align: left; font-weight: 700; font-size: .92rem; }
+.moremenu button[aria-pressed="true"] { background: var(--accent-soft); }
+.moremenu button:active { background: var(--paper2); }
+
+/* ---------- Home: champions of the month or season that just ended. A season's card has that season's colour (--sc) ---------- */
+.champs { position: relative; margin-bottom: 14px; padding: 16px 14px 0; border-radius: 22px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 1.5px var(--line), var(--shadow); }
+.champs h2 { font-size: 1.25rem; font-weight: 800; padding-right: 40px; } .champs > p { color: var(--ink2); font-size: .84rem; }
+.champs .filt { margin: 10px -2px 8px; }
+.chx { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; }
+.chx svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; }
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; min-height: 176px; text-align: center; }
+.podium > p { grid-column: 1 / -1; align-self: center; font-size: .9rem; }
+.pl .cat { width: 48px; margin: 0 auto 2px; } .pl.p1 .cat { width: 64px; }
+.pl b { display: block; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pl b.me { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.pl small { display: block; font: 500 .76rem var(--mono); color: var(--ink2); }
+.pl i { display: block; margin-top: 6px; padding-top: 5px; height: 30px; border-radius: 10px 10px 0 0; font: 800 1.1rem/1 var(--display); background: #E3B58F; color: #46200A; }
+.pl.p2 i { height: 40px; background: #D5DAE0; color: #2B2F35; } .pl.p1 i { height: 58px; padding-top: 10px; font-size: 1.5rem; background: #F6CF6B; color: #3D2A05; }
+.champs.season { background: var(--sc); color: #fff; box-shadow: var(--shadow); } .champs.season > p, .champs.season small { color: #fff; }
+.champs.season .filt button { color: #fff; box-shadow: 0 0 0 1.5px rgba(255,255,255,.5); } .champs.season .filt button[aria-pressed="true"] { background: #fff; color: var(--sc); box-shadow: none; }
+
 /* ---------- seasonal themes (season.js sets data-season on <html>) ---------- */
 /* Same weight as the dark-mode block above, so these win by coming later. Board colours never change. */
 :root[data-season="christmas"] { --paper: #F5F6F1; --paper2: #E6EDE4; --card: #FFFFFF; --ink: #22291F; --ink2: #55665A; --line: #D5DFD3; --accent: #C62F3B; --accent-d: #97202C; --accent-soft: #F8DADC; --sage: #2C7A4B; --sage-soft: #CFE7D6; --flake: #8DB9DA; }
 :root[data-season="newyear"] { --paper: #F7F4FC; --paper2: #EBE4F7; --card: #FFFFFF; --ink: #1F1838; --ink2: #5D5480; --line: #DDD3EF; --accent: #6B3FC4; --accent-d: #4C2A93; --accent-soft: #E6DBFA; --sage: #8A6100; --sage-soft: #F8E8B8; }
+:root[data-season="frost"] { --paper: #F0F6FB; --paper2: #DFEBF5; --card: #FFFFFF; --ink: #14283A; --ink2: #4D6478; --line: #CDDDEA; --accent: #1F6FB0; --accent-d: #164F80; --accent-soft: #D6E8F7; --sage: #2F7D84; --sage-soft: #CFE8EA; }
+:root[data-season="blossom"] { --paper: #FCF3F6; --paper2: #F6E2E9; --card: #FFFFFF; --ink: #33161F; --ink2: #7A5461; --line: #EFD3DC; --accent: #BF3F71; --accent-d: #8E2A52; --accent-soft: #FADCE7; --sage: #4F7F45; --sage-soft: #DCEBD6; }
+:root[data-season="mango"] { --paper: #FFF6E3; --paper2: #FBE8C2; --card: #FFFCF4; --ink: #33230B; --ink2: #735B36; --line: #EFDAB0; --accent: #B85500; --accent-d: #8A3F00; --accent-soft: #FFE0B8; --sage: #4E7D2C; --sage-soft: #DEEBCB; }
+:root[data-season="monsoon"] { --paper: #EDF4F3; --paper2: #DAE7E6; --card: #FFFFFF; --ink: #12292B; --ink2: #4A6467; --line: #C8DAD9; --accent: #0F7377; --accent-d: #0A5255; --accent-soft: #CDE8E7; --sage: #4A6FA5; --sage-soft: #DAE4F3; }
+:root[data-season="jungle"] { --paper: #F2F6E9; --paper2: #E2EBD0; --card: #FDFEF9; --ink: #1D2A12; --ink2: #56663F; --line: #D3DFBE; --accent: #4A7A1E; --accent-d: #345814; --accent-soft: #DCEBC4; --sage: #9A5B1E; --sage-soft: #F3E2CB; }
+:root[data-season="harvest"] { --paper: #FAF1E6; --paper2: #F0E0CB; --card: #FFFAF3; --ink: #2E1C10; --ink2: #6F5643; --line: #E4D0B6; --accent: #A64B1F; --accent-d: #7A3514; --accent-soft: #F6D9C6; --sage: #7A6A12; --sage-soft: #EEE6BE; }
+:root[data-season="lanterns"] { --paper: #F6F2FB; --paper2: #E8DFF4; --card: #FFFFFF; --ink: #21163A; --ink2: #5F5280; --line: #DACDEB; --accent: #5B3A9E; --accent-d: #41277A; --accent-soft: #E6DBF8; --sage: #A85A00; --sage-soft: #FBE5C6; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"])[data-season="christmas"] { --paper: #0F1A14; --paper2: #16251C; --card: #1C2E23; --ink: #F3F1E7; --ink2: #A8BCAE; --line: #2D4337; --accent: #E04B57; --accent-d: #A62C38; --accent-soft: #45222A; --sage: #3F9463; --sage-soft: #1F3C2B; --flake: #fff; }
   :root:not([data-theme="light"])[data-season="newyear"] { --paper: #110E22; --paper2: #191532; --card: #221D40; --ink: #F4F1FF; --ink2: #B3AAD6; --line: #382F60; --accent: #8D63E6; --accent-d: #5F3DB0; --accent-soft: #32245C; --sage: #A87A12; --sage-soft: #3A2E16; }
+  :root:not([data-theme="light"])[data-season="frost"] { --paper: #0C1722; --paper2: #12202E; --card: #19293A; --ink: #EDF4FA; --ink2: #A3B8CA; --line: #2A3F54; --accent: #3A80C0; --accent-d: #275C8E; --accent-soft: #1B3A56; --sage: #38888F; --sage-soft: #1B3A3D; }
+  :root:not([data-theme="light"])[data-season="blossom"] { --paper: #1F1117; --paper2: #2A1820; --card: #35202A; --ink: #FBEEF3; --ink2: #CBAAB6; --line: #4E303D; --accent: #D0557F; --accent-d: #963257; --accent-soft: #4A2233; --sage: #5C9450; --sage-soft: #24361F; }
+  :root:not([data-theme="light"])[data-season="mango"] { --paper: #1E150A; --paper2: #291D0F; --card: #362715; --ink: #FBF1DF; --ink2: #CBB48E; --line: #4F3B20; --accent: #C9660F; --accent-d: #944806; --accent-soft: #4B2E10; --sage: #5F9138; --sage-soft: #29371A; }
+  :root:not([data-theme="light"])[data-season="monsoon"] { --paper: #0C1819; --paper2: #122224; --card: #1A2E30; --ink: #EAF5F4; --ink2: #A1BBBC; --line: #2A4446; --accent: #1F868B; --accent-d: #136367; --accent-soft: #15393C; --sage: #5B82BC; --sage-soft: #1F3049; }
+  :root:not([data-theme="light"])[data-season="jungle"] { --paper: #10180A; --paper2: #18220F; --card: #212E16; --ink: #F1F6E8; --ink2: #B1C29A; --line: #354722; --accent: #588829; --accent-d: #3E621C; --accent-soft: #2A3D17; --sage: #B0702E; --sage-soft: #3D2A14; }
+  :root:not([data-theme="light"])[data-season="harvest"] { --paper: #1C120B; --paper2: #271A10; --card: #342418; --ink: #F9EFE5; --ink2: #C9AF9A; --line: #4C3626; --accent: #C0602F; --accent-d: #8B411D; --accent-soft: #472918; --sage: #8F7E1E; --sage-soft: #35300F; }
+  :root:not([data-theme="light"])[data-season="lanterns"] { --paper: #140E22; --paper2: #1D1531; --card: #281E42; --ink: #F4EFFD; --ink2: #B8A9D8; --line: #3D2F60; --accent: #8A63D2; --accent-d: #5F3FA0; --accent-soft: #33245A; --sage: #B87514; --sage-soft: #3D2B12; }
 }
 :root[data-theme="dark"][data-season="christmas"] { --paper: #0F1A14; --paper2: #16251C; --card: #1C2E23; --ink: #F3F1E7; --ink2: #A8BCAE; --line: #2D4337; --accent: #E04B57; --accent-d: #A62C38; --accent-soft: #45222A; --sage: #3F9463; --sage-soft: #1F3C2B; --flake: #fff; }
 :root[data-theme="dark"][data-season="newyear"] { --paper: #110E22; --paper2: #191532; --card: #221D40; --ink: #F4F1FF; --ink2: #B3AAD6; --line: #382F60; --accent: #8D63E6; --accent-d: #5F3DB0; --accent-soft: #32245C; --sage: #A87A12; --sage-soft: #3A2E16; }
+:root[data-theme="dark"][data-season="frost"] { --paper: #0C1722; --paper2: #12202E; --card: #19293A; --ink: #EDF4FA; --ink2: #A3B8CA; --line: #2A3F54; --accent: #3A80C0; --accent-d: #275C8E; --accent-soft: #1B3A56; --sage: #38888F; --sage-soft: #1B3A3D; }
+:root[data-theme="dark"][data-season="blossom"] { --paper: #1F1117; --paper2: #2A1820; --card: #35202A; --ink: #FBEEF3; --ink2: #CBAAB6; --line: #4E303D; --accent: #D0557F; --accent-d: #963257; --accent-soft: #4A2233; --sage: #5C9450; --sage-soft: #24361F; }
+:root[data-theme="dark"][data-season="mango"] { --paper: #1E150A; --paper2: #291D0F; --card: #362715; --ink: #FBF1DF; --ink2: #CBB48E; --line: #4F3B20; --accent: #C9660F; --accent-d: #944806; --accent-soft: #4B2E10; --sage: #5F9138; --sage-soft: #29371A; }
+:root[data-theme="dark"][data-season="monsoon"] { --paper: #0C1819; --paper2: #122224; --card: #1A2E30; --ink: #EAF5F4; --ink2: #A1BBBC; --line: #2A4446; --accent: #1F868B; --accent-d: #136367; --accent-soft: #15393C; --sage: #5B82BC; --sage-soft: #1F3049; }
+:root[data-theme="dark"][data-season="jungle"] { --paper: #10180A; --paper2: #18220F; --card: #212E16; --ink: #F1F6E8; --ink2: #B1C29A; --line: #354722; --accent: #588829; --accent-d: #3E621C; --accent-soft: #2A3D17; --sage: #B0702E; --sage-soft: #3D2A14; }
+:root[data-theme="dark"][data-season="harvest"] { --paper: #1C120B; --paper2: #271A10; --card: #342418; --ink: #F9EFE5; --ink2: #C9AF9A; --line: #4C3626; --accent: #C0602F; --accent-d: #8B411D; --accent-soft: #472918; --sage: #8F7E1E; --sage-soft: #35300F; }
+:root[data-theme="dark"][data-season="lanterns"] { --paper: #140E22; --paper2: #1D1531; --card: #281E42; --ink: #F4EFFD; --ink2: #B8A9D8; --line: #3D2F60; --accent: #8A63D2; --accent-d: #5F3FA0; --accent-soft: #33245A; --sage: #B87514; --sage-soft: #3D2B12; }
 .greet { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--ink); font: 800 .92rem var(--display); }
 
 /* One decoration layer over the menu screens: transform and opacity animations only, hidden while a board
@@ -407,6 +453,11 @@ p { margin: 0; text-wrap: pretty; }
 body.playing .fx { display: none; }
 .fx i { position: absolute; top: -16px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: var(--c, var(--flake)); opacity: .8; animation: fall var(--t) linear var(--w) infinite; }
 .fx.newyear i { height: calc(var(--s) * 1.7); border-radius: 2px; }
+.fx:is(.blossom, .mango, .jungle, .harvest) i { width: calc(var(--s) * 1.5); height: calc(var(--s) * 1.5); border-radius: 0 80% 0 80%; }
+.fx.monsoon i { width: 2px; height: 16px; border-radius: 2px; animation: rain calc(var(--t) / 5) linear var(--w) infinite; }
+.fx.lanterns i { top: auto; bottom: -20px; width: calc(var(--s) * 1.7); height: calc(var(--s) * 2.1); border-radius: 45% 45% 30% 30%; animation: rise calc(var(--t) * 1.4) linear var(--w) infinite; }
+@keyframes rain { to { transform: translate3d(0, 104vh, 0); } }
+@keyframes rise { to { transform: translate3d(var(--dx), -104vh, 0); } }
 @keyframes fall { to { transform: translate3d(var(--dx), 104vh, 0) rotate(320deg); } }
 .lights { position: absolute; top: env(safe-area-inset-top); left: 0; right: 0; display: flex; justify-content: space-around; border-top: 1.5px solid var(--sage); }
 .lights u { width: 6px; height: 9px; border-radius: 40% 40% 50% 50%; background: var(--c); animation: twinkle 1.2s ease-in-out var(--w) infinite alternate; }

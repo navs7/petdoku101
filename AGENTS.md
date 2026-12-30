@@ -48,7 +48,9 @@ results are rejected by the old rules.
 | `public/js/hints.js` | Pure hint engine (`nextHint`, `applyHint`); no DOM so scripts can test it |
 | `public/js/backend.js` | Two backends with one interface: local demo (localStorage) and Firebase |
 | `public/js/pets.js` | SVG sprite for the nine animals (`dressPets` redraws it with accessories) |
-| `public/js/season.js` | Seasonal themes: calendar (`seasonFor`), pet accessories, decoration layer; also the solve shower (`celebrate`, all year) |
+| `public/js/periods.js` | Season calendar (`THEMES`, `seasonOn`) and the weeks, months, seasons and years that lists add up (`periodOf`, `justEnded`); no DOM |
+| `public/js/champs.js` | Shared by both games: Ranks filter row with the More menu, period bar, cached `totals`, champions podium on Home |
+| `public/js/season.js` | Seasonal themes: look for a day (`seasonFor`), pet accessories, decoration layer; also the solve shower (`celebrate`, all year) |
 | `public/js/firebase-config.js` | Public web config and the App Check site key (both public by design; `firestore.rules` and App Check protect the data) |
 | `public/css/app.css` | All styles; colour tokens on `:root`, dark mode via `prefers-color-scheme` |
 | `public/puzzles.json` | Pre-built boards: `easy`, `moderate`, `hard`, `time`, 365 each (`BANK_SETS`); `old.<set>.<puzzle number>` holds boards of earlier days that were played on an older set (1 to 21 Nov 2026) |
@@ -58,7 +60,7 @@ results are rejected by the old rules.
 | `scripts/verify-hints.js` | Solves every board using hints only; fails on any unsound step |
 | `scripts/verify-score.js` | The score breakdown adds up to `scoreFor` |
 | `scripts/verify-compare.js` | Head-to-head maths: wins, ties, run of wins, per-game tally, radar scale |
-| `scripts/verify-season.js` | Season boundary dates, greetings, an accessory for every pet |
+| `scripts/verify-season.js` | Season dates, leaderboard periods, champions days, greetings, an accessory for every pet |
 | `scripts/verify-rules.js` | Allowed/denied cases for `firestore.rules`, run inside the Firestore emulator |
 | `firestore.rules` | Username registry, profiles, create-only daily results |
 | `firebase.json` | `hosting` is an array (one entry per site); JS/CSS are served `no-cache` |
@@ -159,11 +161,22 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 - **Home** (`home`): Score Attack card (progress "N of 3 solved", day's total points) opens the level list
   (`pickLevel`); Time Attack card opens its game. `open(mode, date, diff)` routes to the result sheet,
   the out-of-lives sheet or the board.
-- **Leaderboard** (`ranks`): one row of filter chips (`.filt`, `data-f`): Easy, Moderate, Hard, Time, All-time.
+- **Leaderboard** (`ranks`): one row of filter chips (`.filt`, `data-f`): Easy, Moderate, Hard, Time, then **More** (`filters`, `bindFilters`
+  in `champs.js`): Weekly, Monthly, Season, Yearly, All-time. The More menu sits outside `.filt`, whose sideways scroll would cut it off.
+  The period lists add up points from every game, with arrows to earlier periods (`S.rank.at` is a day inside the one shown).
   The three level chips set `S.rank.tab = 'level'` plus `S.rank.diff`. Date is chosen with arrows, a
   swipeable day strip (up to 60 days) or the date button, which opens a month calendar (`pickDate`).
   Lists come from `boardFor(date, mode, diff)`. Score Attack rows show solve time, hearts left and hints (only when above zero);
   Time Attack rows show hearts left and hints.
+- **Period totals** (`totals` in `backend.js`): nothing is stored per period. Players with `lastDate >= from` are listed, and the server adds up
+  each one's results (`getAggregateFromServer`, sum and count), so past periods work and late results count. Cost: about two reads per
+  active player per list; `champs.js` keeps a list for five minutes. The podium loads one to four lists per visitor a day, so past about 60
+  active players it can use up the free 50,000 reads a day: store the winners or running totals then. Needs the
+  (`uid`, [`diff` or `mode`,] `date`, `score`) indexes in `firestore.indexes.json`: deploy those and wait until they are built **before** hosting.
+  The emulator does not enforce indexes.
+- **Champions** (`champions` in `champs.js`): podium on both Home screens for the month and the season that ended one to three days ago
+  (`justEnded`), one level at a time. One card: the season first, and closing it shows the month (both fall on 1 to 3 June). Closed cards are in
+  `purr:champs:<pet|myst>`, the day's top three in `purr:champs:<pet|myst>:top`. No results or no connection: no card.
 - **Score breakdown** (`scoreParts` in `puzzle.js`, `calcHtml` in `app.js`): shown on the result sheet and under a tapped leaderboard row (not All-time). Speed bonus is derived from the stored score so lines always add up; `scripts/verify-score.js` checks that.
 - **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar. `load()` shows it
   only for a list not yet seen and only if the fetch takes longer than 150 ms, and a token guards against stale
@@ -182,12 +195,15 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 
 ## Seasons
 
-- Christmas 15 to 27 Dec, New Year 28 Dec to 5 Jan, every year, by today's local date (not the date of the puzzle being played).
+- Seven seasons of 50 days from 2 January (`THEMES` in `periods.js`): Frost, Blossom, Mango summer, Monsoon, Jungle, Harvest, Lanterns. They end on
+  17 December (16 in a leap year). Then Christmas to 27 Dec and New Year 28 Dec to 1 Jan. The first season starts on 2 Jan 2027. All by today's local date (not the date of the puzzle being played).
 - `refreshSeason()` in `app.js` runs at boot, in `go()`, on visibility change and at midnight; `applySeason` returns early when nothing changes.
-  `?season=christmas|newyear|off` overrides the date for previews.
+  `?season=<id>` (any id in `SEASONS`, or `off`) overrides the date for previews.
 - Colours: `:root[data-season]` token blocks at the end of `app.css` (light and dark). Board region colours never change.
 - Pets: accessories are drawn inside the `#pet-N` symbols, so every pet changes at once. Each animal has a hat and neck position in
   `FIT`; shapes must stay inside the 64×64 box (symbols clip). A new animal needs a `FIT` entry.
+- A season is one entry each in `THEMES`, `COSTUMES` and `BITS` (what falls), its colour blocks in `app.css` (light, dark twice) and a shape under `.fx`.
+  `/mystery` keeps its own colours and takes only the accessories and decorations.
 - Performance rules (owner's requirement: no heavier loading or play): no images, fonts or libraries; one decoration layer outside `#app`
   with transform and opacity animations only; hidden while a board is open (`body.playing`); it stops above `.nav` because of that bar's
   `backdrop-filter`; no animation inside board cells during play (`paint()` would restart it); off under `prefers-reduced-motion`.

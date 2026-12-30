@@ -4,13 +4,15 @@ import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './sea
 import { nextHint, applyHint, unitCells } from './hints.js';
 import { createBackend, ls } from './backend.js';
 import { $, app, esc, ico, I, $$, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched } from './ui.js';
+import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champions } from './champs.js';
+import { periodOf } from './periods.js';
 import { compare, mePage, linkGoogle, levelOf, unlocked, sinceText, forgetEntries } from './stats.js';
 
 // ---------------- state ----------------
 const S = {
   be: null, me: null, tab: 'home', today: dateKey(),
   set: { piece: 0, ...(ls.get('purr:settings', {})) },
-  rank: { mode: 'level', date: dateKey(), tab: 'level', diff: 'easy' },
+  rank: { mode: 'level', date: dateKey(), tab: 'level', diff: 'easy', at: dateKey() },
 };
 let G = null, timer = null;
 const inGame = () => !!G || nav.layers.some((l) => l.kind === 'game'); // true while a puzzle is loading too
@@ -38,7 +40,7 @@ async function send(date, game, rec) {
   } catch (e) { if (e.message === 'already') mark(); throw e; }
   finally { inFlight.delete(`${date}_${game}`); }
   mark();
-  rankSeen.clear(); forgetEntries(); // saved lists would be missing this result
+  rankSeen.clear(); forgetTotals(); forgetEntries(); // saved lists would be missing this result
 }
 // Results that never reached the server (offline, app closed too soon, a rejected write) are sent again.
 // The rules accept only about a day either side of the server's date, so older ones cannot be recovered.
@@ -96,7 +98,7 @@ async function boardFor(date, mode, diff) {
   return [...list, ...old.filter((u) => !seen.has(u.uid))].sort((x, y) => x.sortKey - y.sortKey);
 }
 
-// Christmas / New Year look by today's date (season.js). Add ?season=christmas, newyear or off to the
+// The season's look by today's date (season.js). Add ?season=frost (or any id in SEASONS, or off) to the
 // address to preview one on any day.
 const SEASON_PREVIEW = new URLSearchParams(location.search).get('season');
 const refreshSeason = () => applySeason(SEASON_PREVIEW || seasonFor(S.today));
@@ -252,13 +254,14 @@ function home() {
         <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span>
           <button type="button" class="chip chip-ic" id="theme" aria-label="${darkNow() ? 'Switch to light theme' : 'Switch to dark theme'}" title="${darkNow() ? 'Light theme' : 'Dark theme'}">${ico(darkNow() ? I.sun : I.moon)}</button></div></div>
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Puzzle ${lv} of 365</small><h1>Hi, @${esc(S.me.username)}</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
-      ${mysteryBanner()}<div class="cards">${levelCard}${timeCard}</div>
+      ${mysteryBanner()}<div id="champs"></div><div class="cards">${levelCard}${timeCard}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${days.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i><em class="l ${anyLevel(d, H) ? 'on' : ''}"></em><em class="t ${H[d]?.time ? 'on' : ''}"></em></i></div>`).join('')}</div>
       <p class="next">Next puzzle in <b id="cd">${untilMidnight()}</b></p>
       <footer class="more">Like Petdoku? <a href="https://navs-app-studio.web.app/" target="_blank" rel="noopener">More apps from the developer</a></footer>`,
     bind(el) {
       bindHeart(el);
+      champions($('#champs', el), { be: S.be, today: t, me: S.me.uid, id: 'pet', games: RANK_GAMES, min: rankMin() });
       $('#theme', el).addEventListener('click', (e) => toggleTheme(e.currentTarget));
       el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys
         const sh = e.target.closest?.('[data-share-mode]');
@@ -333,16 +336,19 @@ function cal() {
 // ---------------- ranks ----------------
 // Loading state for a leaderboard: pets hopping across a lane above an indeterminate progress bar.
 const rankSeen = new Map(); // lists already fetched this visit, shown at once while a fresh copy loads
+const RANK_GAMES = [...LEVELS.map((k) => [k, DIFFS[k].name]), ['time', 'Time']];
 function ranks() {
   const R = S.rank;
   return {
     html: `<h1 class="title">Leaderboard</h1>
-      <div class="filt" role="tablist" aria-label="Leaderboard">${[...LEVELS.map((k) => [k, DIFFS[k].name]), ['time', 'Time'], ['season', 'All-time']].map(([k, l]) => `<button role="tab" class="${k}" data-f="${k}" aria-selected="${(R.tab === 'level' ? R.diff : R.tab) === k}">${l}</button>`).join('')}</div>
+      ${filters(RANK_GAMES, R.tab === 'level' ? R.diff : R.tab)}
       <div id="db"></div><div class="rows" id="rows"></div>`,
     bind(el) {
       const load = async () => {
         const db = $('#db'), rows = $('#rows'), mine = S.me.uid, token = (load.t = (load.t || 0) + 1);
-        if (R.tab === 'season') db.innerHTML = '<p class="sub">Total points from every ranked puzzle.</p>';
+        const sum = isSum(R.tab), p = sum && R.tab !== 'all' ? periodOf(R.tab, R.at) : null; // these lists add up points
+        if (R.tab === 'all') db.innerHTML = '<p class="sub">Total points from every ranked puzzle.</p>';
+        else if (sum) db.innerHTML = periodBar(p, rankMin(), S.today);
         else {
           // Three ways to move: arrows (one day), the day strip (recent days, swipe sideways), and the
           // date button, which opens a month calendar for anything older.
@@ -367,10 +373,10 @@ function ranks() {
         const draw = (list, pts) => {
           if (!list.length) { rows.innerHTML = `<div class="empty">${pet(4)}<p>No one has finished yet.<br>Be the first on the board.</p></div>`; return; }
           rows.innerHTML = list.map((u, i) => {
-            const val = tab === 'season' ? `${u.totalPoints}` : tab === 'level' ? `${u.score}` : fmtTime(u.adj);
-            const sub = tab === 'season' ? `${u.solved || 0} solved · ${u.streak || 0} day streak` : tab === 'level' ? `${u.diff ? '' : lvlTag(lvlCfg(date, diff, u))}${fmtTime(u.ms)} · ${heartsLeft(u.mistakes)}${u.hints ? ` · ${u.hints} ${u.hints === 1 ? 'hint' : 'hints'}` : ''}` : `${heartsLeft(u.mistakes)} · ${u.hints || 0} ${u.hints === 1 ? 'hint' : 'hints'}`;
-            const tag = tab === 'season' && u.uid === mine ? 'div' : 'button'; // a game's row opens its score breakdown; an all-time row opens a comparison
-            return `<${tag} class="row ${u.uid === mine ? 'me' : ''}" ${tag === 'button' ? (tab === 'season' ? `type="button" data-cmp="${i}"` : `type="button" data-row="${i}" aria-expanded="false"`) : ''} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></${tag}>`;
+            const val = p ? `${u.points}` : sum ? `${u.totalPoints}` : tab === 'level' ? `${u.score}` : fmtTime(u.adj);
+            const sub = p ? `${u.games} solved` : sum ? `${u.solved || 0} solved · ${u.streak || 0} day streak` : tab === 'level' ? `${u.diff ? '' : lvlTag(lvlCfg(date, diff, u))}${fmtTime(u.ms)} · ${heartsLeft(u.mistakes)}${u.hints ? ` · ${u.hints} ${u.hints === 1 ? 'hint' : 'hints'}` : ''}` : `${heartsLeft(u.mistakes)} · ${u.hints || 0} ${u.hints === 1 ? 'hint' : 'hints'}`;
+            const tag = sum && u.uid === mine ? 'div' : 'button'; // a game's row opens its score breakdown; a points row opens a comparison
+            return `<${tag} class="row ${u.uid === mine ? 'me' : ''}" ${tag === 'button' ? (sum ? `type="button" data-cmp="${i}"` : `type="button" data-row="${i}" aria-expanded="false"`) : ''} style="animation-delay:${Math.min(i, 7) * 30}ms"><span class="rk">${i + 1}</span>${pet(u.avatar || 0)}<span class="nm">@${esc(u.username)}${pts[u.uid] != null ? `<em class="lvc">Lv ${levelOf(pts[u.uid])}</em>` : ''}<small>${sub}</small></span><span class="val">${val}</span></${tag}>`;
           }).join('');
           load.user = (i) => list[i];
           load.calc = (i) => calcHtml(tab, tab === 'level' ? lvlCfg(date, diff, list[i]) : null, list[i]);
@@ -383,21 +389,22 @@ function ranks() {
           if (!em) { em = document.createElement('em'); em.className = 'lvc'; $('small', nm).before(em); }
           em.textContent = `Lv ${levelOf(xp)}`;
         });
-        const key = tab === 'season' ? tab : `${tab}|${date}|${tab === 'level' ? diff : ''}`;
+        if (sum && tab !== 'all' && !p) { rows.innerHTML = ''; return; } // no season yet
+        const key = p ? tab + p.from : sum ? tab : `${tab}|${date}|${tab === 'level' ? diff : ''}`;
         const had = rankSeen.get(key);
         let wait;
         if (had) draw(had.list, had.pts);
         // show the loader only if the scores take a moment, so a fast answer doesn't flash it
         else wait = setTimeout(() => { if (token === load.t) rows.innerHTML = runner(); }, 150);
         let list;
-        try { list = tab === 'season' ? await S.be.season() : await boardFor(date, tab, diff); }
+        try { list = p ? await totals(S.be, p) : sum ? await S.be.season() : await boardFor(date, tab, diff); }
         catch (e) { clearTimeout(wait); console.error(e); if (token === load.t && !had) rows.innerHTML = `<div class="empty">Could not load the board.</div>`; return; }
         clearTimeout(wait);
         if (token !== load.t) return;
-        const known = tab === 'season' ? Object.fromEntries(list.map((u) => [u.uid, u.totalPoints])) : had?.pts || {};
+        const known = sum ? Object.fromEntries(list.map((u) => [u.uid, u.totalPoints])) : had?.pts || {};
         if (!had || JSON.stringify(list) !== JSON.stringify(had.list)) draw(list, known);
         rankSeen.set(key, { list, pts: known });
-        if (tab === 'season' || !list.length) return;
+        if (sum || !list.length) return;
         const pts = await S.be.points(list.map((u) => u.uid)).catch(() => null);
         if (!pts) return;
         rankSeen.set(key, { list, pts });
@@ -417,13 +424,14 @@ function ranks() {
           return;
         }
         const d = e.target.closest('[data-dd]');
-        const f = e.target.closest('[data-f]');
-        if (f) { const k = f.dataset.f; if (DIFFS[k]) { R.tab = 'level'; R.diff = k; } else R.tab = k; $$('[data-f]', el).forEach((b) => b.setAttribute('aria-selected', b === f)); load(); }
+        const dp = e.target.closest('[data-dp]');
+        if (dp && !dp.disabled) { R.at = step(periodOf(R.tab, R.at), +dp.dataset.dp); load(); }
         if (d && !d.disabled) { R.date = addDays(R.date, +d.dataset.dd); load(); }
         const day = e.target.closest('[data-day]');
         if (day && day.dataset.day !== R.date) { R.date = day.dataset.day; load(); }
         if (e.target.closest('[data-pick]')) pickDate(R.date, (k) => { R.date = k; load(); });
       });
+      bindFilters(el, (k) => { if (DIFFS[k]) { R.tab = 'level'; R.diff = k; } else R.tab = k; R.at = S.today; load(); });
       load();
     },
   };

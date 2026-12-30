@@ -12,7 +12,7 @@ import { compare, mePage, linkGoogle, levelOf, unlocked, sinceText, forgetEntrie
 const S = {
   be: null, me: null, tab: 'home', today: dateKey(),
   set: { piece: 0, ...(ls.get('purr:settings', {})) },
-  rank: { mode: 'level', date: dateKey(), tab: 'level', diff: 'easy', at: dateKey() },
+  rank: { mode: 'level', date: dateKey(), tab: 'level', diff: 'easy' },
 };
 let G = null, timer = null;
 const inGame = () => !!G || nav.layers.some((l) => l.kind === 'game'); // true while a puzzle is loading too
@@ -142,6 +142,7 @@ async function boot() {
   });
   setInterval(() => {
     const c = $('#cd'); if (c) c.textContent = untilMidnight();
+    else if (S.me && !inGame() && !$('.scrim') && !$('.howto')) untilMidnight(); // a new day also redraws the other tabs
     if ($('.mb.soon') && launched() && !$('.scrim') && !$('.howto')) go('home'); // the launch moment, on a page left open
   }, 1000);
 }
@@ -339,6 +340,7 @@ const rankSeen = new Map(); // lists already fetched this visit, shown at once w
 const RANK_GAMES = [...LEVELS.map((k) => [k, DIFFS[k].name]), ['time', 'Time']];
 function ranks() {
   const R = S.rank;
+  R.at = S.today; // the period shown is the one holding this day; opening Ranks goes back to the current one
   return {
     html: `<h1 class="title">Leaderboard</h1>
       ${filters(RANK_GAMES, R.tab === 'level' ? R.diff : R.tab)}
@@ -555,7 +557,7 @@ function sparkle(i) {
   el.className = 'found ' + shape; el.setAttribute('aria-hidden', 'true');
   wrap.append(el);
   const o = el.getBoundingClientRect(), c = cell.getBoundingClientRect(), size = c.width, reach = Math.max(size, 44); // small tiles still get a visible burst
-  const sparks = Array.from({ length: 8 }, (_, k) => { const a = (k + .5) * Math.PI / 4, d = reach * (k % 2 ? 1.4 : 1.05); return `<svg class="spark" viewBox="0 0 20 20" style="--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d)}px">${SPARK[shape]}</svg>`; }).join('');
+  const sparks = Array.from({ length: 8 }, (_, k) => { const a = (k + .5) * Math.PI / 4, d = reach * (k % 2 ? 1.4 : 1.05); return `<svg class="spark" viewBox="0 0 20 20" style="--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d)}px">${SPARK[shape] || SPARK.star}</svg>`; }).join('');
   el.innerHTML = `<div class="spot" style="left:${c.left - o.left + size / 2}px;top:${c.top - o.top + c.height / 2}px;--size:${size}px;--spark:${Math.round(reach * .45)}px"><i class="flash"></i><i class="ring"></i>${sparks}</div>`;
   setTimeout(() => el.remove(), 700);
 }

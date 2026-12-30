@@ -1,6 +1,7 @@
 // Checks the season calendar, the leaderboard periods and that every pet has an accessory for each season.
 import { seasonFor, greeting, costume, SEASONS } from '../public/js/season.js';
 import { THEMES, seasonOn, periodOf, before, after, justEnded } from '../public/js/periods.js';
+import { readFileSync } from 'node:fs';
 import { ANIMALS } from '../public/js/pets.js';
 
 let checks = 0, bad = 0;
@@ -38,6 +39,11 @@ for (const [day, want] of [
   ['2026-12-31', ''], ['2027-01-01', 'month 2026-12-01'], ['2027-01-03', 'month 2026-12-01'], ['2027-01-04', ''], ['2027-02-20', ''], ['2027-02-21', 'season 2027-01-02'],
   ['2027-02-23', 'season 2027-01-02'], ['2027-02-24', ''], ['2027-06-01', 'season 2027-04-12, month 2027-05-01'], ['2027-12-18', 'season 2027-10-29'], ['2027-12-21', ''], ['2028-01-02', 'month 2027-12-01'],
 ]) expect(`champions on ${day}`, justEnded(day).map((p) => `${p.kind} ${p.from}`).join(', '), want);
+
+// ---- each query of `totals` in backend.js needs its own index, which the emulator does not check ----
+const { indexes } = JSON.parse(readFileSync(new URL('../firestore.indexes.json', import.meta.url)));
+const have = indexes.map((x) => [x.collectionGroup, ...x.fields.map((f) => f.fieldPath)].join(' '));
+for (const want of ['entries uid date score', 'entries uid diff date score', 'entries uid mode date score', 'solves uid date score', 'solves uid diff date score']) expect(`index ${want}`, have.includes(want), true);
 
 expect('greeting in December', greeting('newyear', '2026-12-28'), 'Happy New Year 2027');
 expect('greeting in January', greeting('newyear', '2027-01-01'), 'Happy New Year 2027');

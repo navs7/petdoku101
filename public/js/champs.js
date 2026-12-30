@@ -6,14 +6,16 @@ import { PERIODS, periodOf, before, after, justEnded } from './periods.js';
 import { $, $$, esc, ico, I } from './ui.js';
 
 // ---- totals ----
-// A list costs one read per player, so it is kept for five minutes; sending a result clears it.
+// A list costs one read per player, so it is kept for five minutes; sending a result clears it. The promise is
+// kept, so a second ask while the first is still loading waits for the same answer.
 const kept = new Map();
 export const forgetTotals = () => kept.clear();
-export async function totals(be, p, only) {
+export function totals(be, p, only) {
   const key = `${p.from}|${p.to}|${only || ''}`, had = kept.get(key);
   if (had && Date.now() - had.at < 3e5) return had.list;
-  const list = await be.totals(p.from, p.to, only);
-  kept.set(key, { at: Date.now(), list });
+  const list = be.totals(p.from, p.to, only), now = { at: Date.now(), list };
+  kept.set(key, now);
+  list.catch(() => { if (kept.get(key) === now) kept.delete(key); }); // a failed one is asked again
   return list;
 }
 

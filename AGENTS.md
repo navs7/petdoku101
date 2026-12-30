@@ -23,7 +23,7 @@ npm run build:mystery  # regenerate public/mystery.json (about 3 minutes; never 
 npm run build:puzzles  # regenerate public/puzzles.json (several minutes on worker threads; only when seeds, sizes or difficulty bands change)
 firebase deploy --project petdoku-101 --only hosting                   # both sites
 firebase deploy --project petdoku-101 --only hosting,firestore:rules   # when firestore.rules changed
-firebase deploy --project petdoku-101 --only hosting,firestore         # when firestore.indexes.json changed too (firestore:rules skips indexes)
+firebase deploy --project petdoku-101 --only firestore:indexes         # when firestore.indexes.json changed: this first, then wait until they are built, then hosting
 ```
 
 Deploy rules together with hosting whenever leaderboard ids or entry fields change, otherwise new
@@ -60,7 +60,7 @@ results are rejected by the old rules.
 | `scripts/verify-hints.js` | Solves every board using hints only; fails on any unsound step |
 | `scripts/verify-score.js` | The score breakdown adds up to `scoreFor` |
 | `scripts/verify-compare.js` | Head-to-head maths: wins, ties, run of wins, per-game tally, radar scale |
-| `scripts/verify-season.js` | Season dates, leaderboard periods, champions days, greetings, an accessory for every pet |
+| `scripts/verify-season.js` | Season dates, leaderboard periods, champions days, the indexes `totals` needs, greetings, an accessory for every pet |
 | `scripts/verify-rules.js` | Allowed/denied cases for `firestore.rules`, run inside the Firestore emulator |
 | `firestore.rules` | Username registry, profiles, create-only daily results |
 | `firebase.json` | `hosting` is an array (one entry per site); JS/CSS are served `no-cache` |
@@ -152,7 +152,7 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 - **Restore** (`restore`, every start): when this browser holds fewer sent ranked results than `S.me.solved`, all are fetched with
   `entriesOf` and the server's copy wins (`isMissing`, `mergeResults` in `mystery-rules.js`, tested by `verify-mystery.js`). No Google flag is needed.
 - Compare keeps results for 5 minutes; `send` in both games must call `forgetEntries`.
-- The `solves` collection-group queries need their rule in `firestore.rules` and their two entries in `firestore.indexes.json`. The emulator
+- The `solves` collection-group queries need their rule in `firestore.rules` and their entries in `firestore.indexes.json`. The emulator
   does not enforce indexes, and `entriesOf` hides a missing (uid, date) index by reading everything: check with `firebase firestore:indexes`.
 - Not built: levels (`Lv`) in leaderboard rows.
 
@@ -197,7 +197,7 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 
 - Seven seasons of 50 days from 2 January (`THEMES` in `periods.js`): Frost, Blossom, Mango summer, Monsoon, Jungle, Harvest, Lanterns. They end on
   17 December (16 in a leap year). Then Christmas to 27 Dec and New Year 28 Dec to 1 Jan. The first season starts on 2 Jan 2027. All by today's local date (not the date of the puzzle being played).
-- `refreshSeason()` in `app.js` runs at boot, in `go()`, on visibility change and at midnight; `applySeason` returns early when nothing changes.
+- `refreshSeason()` runs at boot, in `go()`, on visibility change and at midnight on any tab (not during a game or under a sheet); `applySeason` returns early when nothing changes.
   `?season=<id>` (any id in `SEASONS`, or `off`) overrides the date for previews.
 - Colours: `:root[data-season]` token blocks at the end of `app.css` (light and dark). Board region colours never change.
 - Pets: accessories are drawn inside the `#pet-N` symbols, so every pet changes at once. Each animal has a hat and neck position in

@@ -16,7 +16,7 @@ const LAUNCH = '2027-01-01'; // first day with leaderboards
 const LEVELS = Object.keys(M.MYSTERY_LEVELS), COST = 75;
 const DEMO = new URLSearchParams(location.search).has('demo');
 
-const S = { be: null, me: null, tab: 'home', today: dateKey(), rank: { tab: 'easy', date: dateKey(), at: dateKey() } };
+const S = { be: null, me: null, tab: 'home', today: dateKey(), rank: { tab: 'easy', date: dateKey() } };
 let G = null, timer = null, loading = 0;
 const inGame = () => !!G || nav.layers.some((l) => l.kind === 'game');
 const histKey = () => 'purr:myst:hist:' + S.me.uid;
@@ -106,7 +106,10 @@ async function boot() {
     if (S.me) resend();
     if (G) tick(); else if (!inGame() && S.me && !$('.scrim')) go(S.tab);
   });
-  setInterval(() => { const c = $('#cd'); if (c) c.textContent = untilMidnight(); }, 1000);
+  setInterval(() => {
+    const c = $('#cd'); if (c) c.textContent = untilMidnight();
+    else if (S.me && !inGame() && !$('.scrim') && !$('.howto')) untilMidnight(); // a new day also redraws the other tabs
+  }, 1000);
 }
 function untilMidnight() {
   const n = new Date(), s = Math.floor((new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n) / 1000), p = (x) => String(x).padStart(2, '0');
@@ -203,6 +206,7 @@ function days() {
 // ---------------- leaderboard ----------------
 function ranks() {
   const R = S.rank, min = LAUNCH < S.today ? LAUNCH : S.today;
+  R.at = S.today; // the period shown is the one holding this day
   return {
     html: `<h1 class="title">Leaderboard</h1>
       ${filters(GAMES, R.tab)}
@@ -547,7 +551,7 @@ async function resultSheet(date, lv, d, fromHome, p, fresh = []) {
       <div class="acts"><button class="btn" data-share>${SHARE_ICO}Share result</button>${ranked ? '<button class="btn ghost" data-lb>See leaderboard</button>' : ''}<button class="btn ghost" data-close data-home>Done</button></div></div>`, () => { if (G?.done) go(S.tab); });
   s.addEventListener('click', (e) => {
     if (e.target.closest('[data-share]')) shareSheet(shareText(date, lv, d));
-    if (e.target.closest('[data-lb]')) { S.rank = { tab: lv, date, at: S.today }; S.tab = 'ranks'; s.remove(); go('ranks'); }
+    if (e.target.closest('[data-lb]')) { S.rank = { tab: lv, date }; S.tab = 'ranks'; s.remove(); go('ranks'); }
   });
   (p ? Promise.resolve(p) : boardOf(date, lv)).then((q) => { const t = M.thiefOf(q); $('#tf', s).innerHTML = `${pet(q.pets[t], 'win-cat')}<p class="thief">${M.petName(q, t)} took the treats!</p>`; }).catch(() => {});
   if (!ranked) return;

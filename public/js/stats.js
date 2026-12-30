@@ -4,7 +4,7 @@ import { dateKey, parseKey, addDays, fmtTime } from './puzzle.js';
 import { ANIMALS, pet } from './pets.js';
 import { ls } from './backend.js';
 import { $, $$, esc, ico, I, fmtDate, toast, sheet, shareSheet, runner, NO_PLAYER, IN_APP } from './ui.js';
-import { DAYS, GOALS, THEMES, periodOf, seasonOn, seasonDay, seasonTally, recapSeason, extraLife } from './periods.js';
+import { DAYS, GOALS, THEMES, periodOf, seasonOn, seasonDay, seasonTally, recapSeason, extraLife, lifeProgress } from './periods.js';
 import { GAMES, h2h, dir, rel } from './compare.js';
 
 // Link this player to Google. `done` runs after a plain link; a Google account that already has a player switches to
@@ -29,10 +29,18 @@ export const unlocked = (fresh) => (fresh.length ? `<div class="unlock"><b>${fre
 export const SEASON_SLIDE = { t: 'Seven seasons a year', p: 'A season lasts 50 days. The first starts on 2 January. Each brings a new look, its own leaderboard and champions, three goals and a badge for playing 20 days. Season points start from zero every time; your total points, level and streak carry on. Your season is on the <b>Me</b> tab.',
   art: () => `<div class="seas">${THEMES.map((t) => `<span><i>${t.icon}</i>${t.name}</span>`).join('')}</div>` };
 
-// Home: the strip about the extra life for a 10-day streak, on the day it is earned and the day it can be used. words: the game's KIT.life.
+// Home: the strip about the extra life for a 10-day streak, on the day it is earned and the day it can be used.
+// On the first three days of a season it tells everyone about the reward. words: the game's KIT.life.
 export function lifeBanner(rows, today, words) {
-  const x = extraLife(rows, today);
-  return x ? `<section class="lifeb" aria-label="Extra life"><i aria-hidden="true">♥</i><p><b>${x.when === 'today' ? 'Extra life today' : `${x.n} days in a row this season!`}</b>${words[x.when]}</p></section>` : '';
+  const x = extraLife(rows, today), p = seasonOn(today);
+  if (!x && !(p && seasonDay(p, today).n <= 3)) return '';
+  return `<section class="lifeb" aria-label="Extra life"><i aria-hidden="true">♥</i><p><b>${!x ? words.title : x.when === 'today' ? 'Extra life today' : `${x.n} days in a row this season!`}</b>${words[x ? x.when : 'start']}</p></section>`;
+}
+// The season card's row about the next extra life.
+function lifeRow(rows, today, name) {
+  const x = lifeProgress(rows, today); if (!x) return '';
+  return `<div class="lifep"><i aria-hidden="true">♥</i><p><b>${name}${x.when ? ' ' + x.when : ''}</b>${x.when ? '' : `<span>${x.n} of ${x.of} days in a row</span>`}</p>
+      <div aria-hidden="true">${[...Array(x.of)].map((_, i) => `<s class="${i < x.n ? 'on' : ''}"></s>`).join('')}</div></div>`;
 }
 
 const box = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
@@ -59,13 +67,13 @@ export function seasonRecap(rows, p, kit) {
 // The season on the Me page: the running one, or between seasons the one that just ended.
 function seasonCard(rows, today, kit) {
   const p = periodOf('season', today);
-  if (!p) return `<section class="seacard"><h2>${THEMES[0].icon} Season 1: ${THEMES[0].name}</h2><p class="sub">Starts on 2 January 2027 and lasts ${DAYS} days, with its own points, goals and badge.</p></section>`;
+  if (!p) return `<section class="seacard"><h2>${THEMES[0].icon} Season 1: ${THEMES[0].name}</h2><p class="sub">Starts on 2 January 2027 and lasts ${DAYS} days, with its own points, goals and badge. ${kit.life.start}</p></section>`;
   const t = seasonTally(rows, p), on = today <= p.to, { n, left } = seasonDay(p, today), old = recapSeason(today);
   const stamps = [...Array(DAYS)].map((_, i) => { const k = addDays(p.from, i); return `<i class="${t.played[k] != null ? 'on' : ''} ${k === today ? 'td' : ''}"></i>`; }).join('');
   return `<section class="seacard"><h2>${p.theme.icon} ${p.name}</h2><p class="sub">${on ? `Day ${n} of ${DAYS}, ${left}` : `Ended on ${day(p.to)}`}</p>
     <div class="snum"><span><b>${t.points.toLocaleString()}</b> season points</span><span><b>${t.days}</b> ${t.days === 1 ? 'day' : 'days'} played</span></div>
     <div class="stamps" role="img" aria-label="Played on ${days(t.days)} of ${DAYS}">${stamps}</div>
-    ${goalRows(t, kit.goals)}
+    ${goalRows(t, kit.goals)}${lifeRow(rows, today, kit.life.name)}
     ${old && seasonRecap(rows, old, kit) ? `<button type="button" class="btn ghost" data-recap>${old.theme.icon} See your ${old.theme.name} recap</button>` : ''}</section>`;
 }
 

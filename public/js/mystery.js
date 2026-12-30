@@ -162,7 +162,7 @@ function home() {
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Case ${levelFor(t)} of 365</small><h1>Who took the treats?</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
       <p class="sub">Use the clues to place every pet. The thief was alone in a room with the owner of the treats.</p>
       ${house()}</div>
-      ${lifeBanner(rows(), t, KIT.life)}<div id="champs"></div><div class="files">${LEVELS.map(levelCard(t)).join('')}</div>
+      ${lifeBanner(rows(), t, KIT.life)}<div class="files">${LEVELS.map(levelCard(t)).join('')}</div><div id="champs"></div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${week.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i>${LEVELS.map((lv) => `<em class="l ${H[d]?.[lv] ? 'on' : ''}"></em>`).join('')}</i></div>`).join('')}</div>
       <p class="next">Next cases in <b id="cd">${untilMidnight()}</b></p>
@@ -254,7 +254,7 @@ const rows = () => Object.entries(hist()).flatMap(([date, d]) => LEVELS.filter((
 // This game's words on the Me page and in the season recap.
 const KIT = { brand: 'Petdoku Mystery', url: location.origin + '/mystery', games: GAMES, clean: 'Spotless', wrong: 'Wrong answers',
   goals: { days: 'Solve on 20 days', clean: 'Solve 10 cases first try, without hints', hard: 'Solve 5 Hard cases' }, guide: 'Rules, clues, hints and seasons',
-  life: { tomorrow: 'Come back tomorrow for a free wrong answer in every case.', today: 'Your first wrong answer in each case is free, today only.' } };
+  life: { name: 'Free wrong answer', title: 'New season, new free answers', start: 'Solve on 10 days in a row for a free wrong answer in every case the next day.', tomorrow: 'Come back tomorrow for a free wrong answer in every case.', today: 'Your first wrong answer in each case is free, today only.' } };
 const clean = (l) => l.filter((r) => !r.mistakes && !r.hints).length;
 const TITLES = ['Rookie', 'Snoop', 'Lookout', 'Sleuth', 'Investigator', 'Detective', 'Sergeant', 'Inspector', 'Chief Inspector', 'Master Detective'];
 function badges() { // emoji, name, how to earn, progress, goal. Keep the number a multiple of four.

@@ -94,7 +94,8 @@ results are rejected by the old rules.
 - **Extra life** (`extraLife` in `periods.js`, tested by `verify-season.js`): after every 10 days in a row with a ranked solve, inside one season, the next day has one. Nothing after day 50 (owner's decision).
   Each game counts its own days, which can be fewer than the flame number (that one also counts days before the season). Petdoku: `G.lives` is 4 (`livesOn`), scoring is unchanged,
   a win can have 3 wrong pets (`firestore.rules`), and leaderboard rows and shared messages still show three hearts. Mystery has no lives: the first wrong answer of each case is free and
-  not counted (`G.free`). The strip on Home is `lifeBanner` in `stats.js`. Worked out from local results; the database does not check that it was earned.
+  not counted (`G.free`). The strip on Home is `lifeBanner` in `stats.js`; on days 1 to 3 of a season it announces the reward to everyone. The season card on Me shows the progress
+  (`lifeProgress`, `lifeRow`), hidden once too few days are left. Worked out from local results; the database does not check that it was earned.
 - **Scoring** (`scoreFor`): Score Attack = base (300/550/800) + speed bonus up to 200 − 50 per wrong pet − 75 per hint, minimum 50.
   Time Attack = solve time + 15 s per wrong pet + 30 s per hint. Stars: Score Attack by wrong pets + hints (0 → 3, 1–2 → 2, else 1);
   Time Attack by adjusted time (under 1:30 → 3, under 4:00 → 2, else 1).
@@ -178,7 +179,7 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
   active players it can use up the free 50,000 reads a day: store the winners or running totals then. Needs the
   (`uid`, [`diff` or `mode`,] `date`, `score`) indexes in `firestore.indexes.json`: deploy those and wait until they are built **before** hosting.
   The emulator does not enforce indexes.
-- **Champions** (`champions` in `champs.js`): podium on both Home screens for the month and the season that ended one to three days ago
+- **Champions** (`champions` in `champs.js`): podium on both Home screens, below the game cards so that they stay in view, for the month and the season that ended one to three days ago
   (`justEnded`), one level at a time. One card: the season first, and closing it shows the month (both fall on 1 to 3 June). Closed cards are in
   `purr:champs:<pet|myst>`, the day's top three in `purr:champs:<pet|myst>:top`. No results or no connection: no card.
 - **Score breakdown** (`scoreParts` in `puzzle.js`, `calcHtml` in `app.js`): shown on the result sheet and under a tapped leaderboard row (not All-time). Speed bonus is derived from the stored score so lines always add up; `scripts/verify-score.js` checks that.

@@ -260,7 +260,7 @@ function home() {
         <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span>
           <button type="button" class="chip chip-ic" id="theme" aria-label="${darkNow() ? 'Switch to light theme' : 'Switch to dark theme'}" title="${darkNow() ? 'Light theme' : 'Dark theme'}">${ico(darkNow() ? I.sun : I.moon)}</button></div></div>
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Puzzle ${lv} of 365</small><h1>Hi, @${esc(S.me.username)}</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
-      ${lifeBanner(myRows(), t, KIT.life)}${mysteryBanner()}<div id="champs"></div><div class="cards">${levelCard}${timeCard}</div>
+      ${lifeBanner(myRows(), t, KIT.life)}${mysteryBanner()}<div class="cards">${levelCard}${timeCard}</div><div id="champs"></div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${days.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i><em class="l ${anyLevel(d, H) ? 'on' : ''}"></em><em class="t ${H[d]?.time ? 'on' : ''}"></em></i></div>`).join('')}</div>
       <p class="next">Next puzzle in <b id="cd">${untilMidnight()}</b></p>
@@ -490,7 +490,7 @@ const myRows = () => Object.values(myGames()).flat();
 // This game's words on the Me page and in the season recap.
 const KIT = { brand: 'Petdoku', url: location.origin + '/', games: [...LEVELS.map((k) => [k, DIFFS[k].name]), ['time', 'Time']], clean: 'Spotless', wrong: 'Wrong pets',
   goals: { days: 'Solve on 20 days', clean: '10 spotless solves (no wrong pets, no hints)', hard: 'Solve 5 Hard boards' }, guide: 'Rules, hints, scoring and seasons',
-  life: { tomorrow: 'Come back tomorrow for an extra life in every game.', today: '4 lives in every game, today only.' } };
+  life: { name: 'Extra life', title: 'New season, new extra lives', start: 'Solve on 10 days in a row for a 4th life in every game the next day.', tomorrow: 'Come back tomorrow for an extra life in every game.', today: '4 lives in every game, today only.' } };
 const RANKS = ['Pet Pal', 'Sniffer', 'Tracker', 'Puzzler', 'Whisker Pro', 'Pawster', 'Brain Cat', 'Grand Pet', 'Legend', 'Pet Master'];
 function badgeList(u, by, H) { // keep the number a multiple of four
   const all = Object.values(by).flat(), perfect = all.filter((r) => !r.mistakes && !r.hints).length;

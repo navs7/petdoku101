@@ -12,7 +12,7 @@ Mobile-first logic puzzle in the style of Meowdoku / Queens. Place one pet in ev
 - the back gesture/button steps back inside the app (game, sheet, tab) instead of leaving it
 - **only you stop the clock**: the large timer button at the top pauses and resumes, and pausing hides the whole board. Opening Rules or going Back also stops it. Switching apps, locking the phone, closing the app or reading a hint does not: that time counts
 - you have **3 lives**: each wrong pet costs one, and losing all three ends that game for the day (no leaderboard entry; past days can be retried as practice)
-- solving on **10 days in a row in a season** gives an **extra life** the next day, that day only: a 4th life in every Petdoku game, or a free first wrong answer in every Mystery case. Each game counts its own days, and a banner on its home screen tells the player
+- solving on **10 days in a row in a season** gives an **extra life** the next day, that day only: a 4th life in every Petdoku game, or a free first wrong answer in every Mystery case. Each game counts its own days, and a banner on its home screen tells the player. Everyone sees the reward announced there on the first three days of a season, and their progress towards it on the **Me** tab
 - a nine-slide **how-to** opens on first launch: the three placement rules, three lives, tap controls, the two daily modes (Score Attack and Time Attack, including that the clock keeps running until you pause), hints with their cost in each mode, the seasons, and how to keep your progress with Google
 
 Everyone gets the same board each day.

@@ -55,6 +55,7 @@
 #mystery .bdg { border-radius: 4px 4px 12px 12px; padding-top: 16px; }
 #mystery .bdg::before { content: ''; position: absolute; top: 5px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink2); }
 .lifeb { border-radius: 6px 6px 14px 14px; background: #22304F; box-shadow: inset 0 0 0 1.5px #F6CF6B; } .lifeb i { color: #FF5A6E; } .lifeb p { color: #C6CFE4; } .lifeb b { color: #F6CF6B; }
+.lifep > i { color: var(--accent); } .lifep .on { background: var(--accent); }
 #mystery :is(.seacard, .guide) { border-radius: 6px 6px 14px 14px; }
 /* Compare: three levels, and the accent as text (its dark shade is too dim here at night) */
 .games { grid-template-columns: repeat(3, 1fr); }

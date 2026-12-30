@@ -1,6 +1,6 @@
 // Checks the season calendar, the leaderboard periods and that every pet has an accessory for each season.
 import { seasonFor, greeting, costume, SEASONS } from '../public/js/season.js';
-import { THEMES, seasonOn, periodOf, before, after, justEnded, seasonDay, seasonTally, seasonBadges, recapSeason, extraLife } from '../public/js/periods.js';
+import { THEMES, seasonOn, periodOf, before, after, justEnded, seasonDay, seasonTally, seasonBadges, recapSeason, extraLife, lifeProgress } from '../public/js/periods.js';
 import { addDays } from '../public/js/puzzle.js';
 import { readFileSync } from 'node:fs';
 import { ANIMALS } from '../public/js/pets.js';
@@ -97,6 +97,23 @@ expect('earned on day 50: nothing', life(play('2027-01-02', 50), '2027-02-20') +
 expect('the next season counts from zero', life(play('2027-01-02', 60), '2027-03-02') + ', ' + life(play('2027-01-02', 60), '2027-03-03'), 'tomorrow 10, today 10');
 expect('outside the seasons', life(play('2027-12-18', 12), '2027-12-28'), 'none');
 expect('over 29 February', life(play('2028-02-21', 10), '2028-03-01') + ', ' + life(play('2028-02-21', 10), '2028-03-02'), 'tomorrow 10, today 10');
+
+// ---- progress towards the next extra life, on the Me page ----
+const prog = (n, day, from = '2027-01-02') => { const x = lifeProgress(play(from, n), day); return x ? `${x.n}${x.when ? ' ' + x.when : ''}` : 'hidden'; };
+expect('day 1, nothing played', prog(0, '2027-01-02'), '0');
+expect('day 1, played', prog(1, '2027-01-02'), '1');
+expect('6 days, today solved', prog(6, '2027-01-07'), '6');
+expect('6 days, today not solved yet', prog(6, '2027-01-08'), '6');
+expect('one day missed', prog(6, '2027-01-09'), '0');
+expect('9 days, then the 10th', prog(9, '2027-01-11') + ', ' + prog(10, '2027-01-11'), '9, 10 tomorrow');
+expect('the day it can be used, before and after a solve', prog(10, '2027-01-12') + ', ' + prog(11, '2027-01-12'), '10 today, 10 today');
+expect('the day after that', prog(11, '2027-01-13') + ', ' + prog(12, '2027-01-13'), '1, 2');
+expect('starting on day 40 is still in time', prog(0, '2027-02-10') + ', ' + prog(1, '2027-02-10', '2027-02-10'), '0, 1');
+expect('starting on day 41 is too late', prog(0, '2027-02-11') + ', ' + prog(1, '2027-02-11', '2027-02-11'), 'hidden, hidden');
+expect('last chance on day 49, missed', prog(9, '2027-02-19', '2027-02-10') + ', ' + prog(8, '2027-02-19', '2027-02-10'), '9, hidden');
+expect('played every day to day 49 and 50', prog(49, '2027-02-19') + ', ' + prog(50, '2027-02-20'), 'hidden, hidden');
+expect('the last reward, days 40, 41 and 42', [prog(40, '2027-02-10'), prog(40, '2027-02-11'), prog(41, '2027-02-12')].join(), '10 tomorrow,10 today,hidden');
+expect('no season', prog(5, '2027-12-20', '2027-12-16'), 'hidden');
 
 for (const s of SEASONS) ANIMALS.forEach((a, i) => { const svg = costume(s, i); expect(`${s} costume for ${a.n}`, /<path/.test(svg) && !/undefined|NaN/.test(svg), true); });
 

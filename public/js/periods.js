@@ -61,14 +61,26 @@ export function seasonTally(rows, p) {
 }
 // The reward for every STREAK days in a row of one season: an extra life on the next day, if that is in the same season.
 // Null, or { when: 'today' (usable on `day`) or 'tomorrow' (`day` completed the streak), n: the days in a row }.
-export const STREAK = 10;
-export function extraLife(rows, day) {
-  const p = seasonOn(day); if (!p) return null;
+const STREAK = 10;
+// The days in a row up to yesterday and up to `day`, within season `p`.
+function runs(rows, p, day) {
   const played = new Set(rows.map((r) => r.date));
   const run = (d) => { let n = 0; while (d >= p.from && played.has(d)) { n++; d = addDays(d, -1); } return n; };
-  const past = run(addDays(day, -1)), now = run(day);
+  return [run(addDays(day, -1)), run(day)];
+}
+export function extraLife(rows, day) {
+  const p = seasonOn(day); if (!p) return null;
+  const [past, now] = runs(rows, p, day);
   if (past && past % STREAK === 0) return { when: 'today', n: past };
   return now && now % STREAK === 0 && day < p.to ? { when: 'tomorrow', n: now } : null;
+}
+// How far the player is towards the next extra life: { n: 0 to STREAK, of: STREAK, when: as in extraLife, if there is one }.
+// Null outside a season and when too few days are left to earn one. Until today's solve it counts up to yesterday.
+export function lifeProgress(rows, day) {
+  const p = seasonOn(day); if (!p) return null;
+  const x = extraLife(rows, day); if (x) return { n: STREAK, of: STREAK, when: x.when };
+  const [past, now] = runs(rows, p, day), n = (now || past) % STREAK;
+  return addDays(day, STREAK - n - (now ? 0 : 1)) < p.to ? { n, of: STREAK } : null; // the 10th day must have a next day in the season
 }
 // The season whose recap is offered on `day`: it ended in the last seven days, or no new one has started yet.
 export function recapSeason(day) {

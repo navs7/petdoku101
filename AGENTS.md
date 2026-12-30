@@ -192,7 +192,7 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 - **Share** (`share` → `copyText` + sheet; `shareText(date, mode, diff)` builds the text): the message is copied to the
   clipboard on tap, then a sheet shows it with Share via… (only where `navigator.share` exists) and Copy message. One game per message. Score Attack without a `diff` (the home
   card's share icon) produces a summary of the day's three levels with a total.
-- **How-to** (`HOW` slides): nine slides (the seasons one, `SEASON_SLIDE` in `stats.js`, is shared with Mystery); update the "Four puzzles every day" and hint slides when modes or costs change, and the last one ("Keep your progress") when the Google sign-up changes.
+- **How-to** (`HOW` slides, `slides` in `ui.js`): a tall `sheet()`; tap the right half to go on, the left half to go back, no Next button (owner's requirement). Nine slides (the seasons one, `SEASON_SLIDE` in `stats.js`, is shared with Mystery); update the "Four puzzles every day" and hint slides when modes or costs change, and the last one ("Keep your progress") when the Google sign-up changes.
 
 ## Seasons
 
@@ -268,7 +268,7 @@ Sign-in is anonymous, so treat every Firestore document written by another playe
   **wrong pets** (never "slips"), **hints**, **lives/hearts**. Internal names (`mistakes`, `mode === 'level'`) are unchanged.
 - No em dashes or decorative copy in UI text; short plain sentences.
 - Every overlay (game, non-home tab, sheet, hint, how-to) registers a layer with `addLayer` so the back
-  gesture closes it instead of leaving the app. Use `sheet()` for bottom sheets; it registers the layer itself. It ignores taps for its first 400 ms, so a double tap on the button below cannot press a button in the sheet (scripted tests must wait too). When the player closes it, it slides down for 0.3 s; `remove()` from code is instant, because something else opens next. It also handles swipe-down-to-close (touch events: a drag from the handle, or from anywhere while the sheet is scrolled to the top; past 120 px or a quick flick closes, otherwise it springs back).
+  gesture closes it instead of leaving the app. Use `sheet()` for bottom sheets; it registers the layer itself. The handle at its top is a Close button (the only one in the badges and stats sheets, as the owner asked). It ignores taps for its first 400 ms, so a double tap on the button below cannot press a button in the sheet (scripted tests must wait too). When the player closes it, it slides down for 0.3 s; `remove()` from code is instant, because something else opens next. It also handles swipe-down-to-close (touch events: a drag that starts while the sheet is scrolled to the top, so scrolling back up never closes it; past 120 px or a quick flick closes, otherwise it springs back).
 - Keep `hints.js` and `puzzle.js` free of DOM access so the scripts can import them.
 - The calendar and leaderboards start on 1 November 2026 (`CAL_START`).
 

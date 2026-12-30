@@ -61,19 +61,19 @@ window.addEventListener('popstate', () => {
 export function sheet(html, onClose) {
   const el = document.createElement('div');
   el.className = 'scrim';
-  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><button type="button" class="grab" data-close aria-label="Close"></button>${html}</div>`;
   // A sheet opens over the button that was just tapped, so the second tap of a double tap must not press what is now there.
   const born = performance.now();
   el.addEventListener('click', (e) => { if (performance.now() - born < 400) e.stopImmediatePropagation(); }, true);
   el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) end(calm ? 0 : 320); });
-  // Swipe down to close: a drag that starts on the handle, or anywhere while the sheet is scrolled to the top, moves the sheet with the finger.
-  const sh = el.firstElementChild; let y0 = null, dy = 0, t0 = 0, onGrab = false, drag = false;
+  // Swipe down to close: a drag that starts while the sheet is scrolled to the top moves it with the finger. One that starts lower only scrolls.
+  const sh = el.firstElementChild; let y0 = null, dy = 0, t0 = 0, drag = false;
   const settle = (to, ms) => { sh.style.transition = `transform ${ms}ms var(--ease)`; sh.style.transform = to; };
-  sh.addEventListener('touchstart', (e) => { y0 = e.touches.length === 1 ? e.touches[0].clientY : null; dy = 0; drag = false; t0 = Date.now(); onGrab = !!e.target.closest('.grab'); }, { passive: true });
+  sh.addEventListener('touchstart', (e) => { y0 = e.touches.length === 1 && sh.scrollTop <= 0 ? e.touches[0].clientY : null; dy = 0; drag = false; t0 = Date.now(); }, { passive: true });
   sh.addEventListener('touchmove', (e) => {
     if (y0 == null) return;
     const d = e.touches[0].clientY - y0;
-    if (!drag) { if (d > 6 && (onGrab || sh.scrollTop <= 0)) { drag = true; sh.style.animation = 'none'; sh.style.transition = 'none'; } else return; }
+    if (!drag) { if (d > 6) { drag = true; sh.style.animation = 'none'; sh.style.transition = 'none'; } else return; }
     e.preventDefault(); dy = Math.max(0, d); sh.style.transform = `translateY(${dy}px)`;
   }, { passive: false });
   const release = (cancel) => {
@@ -210,25 +210,23 @@ export function onboarding(be, { brand, title, lede }, done) {
   });
 }
 
-// How to play, one slide at a time: slides = [{ t: title, p: text, art }]. `key` remembers that it was seen.
+// How to play, one slide at a time in a tall sheet: slides = [{ t: title, p: text, art }]. `key` remembers that it was seen.
+// The right half goes on and the left half goes back. The halves are real buttons, so keys and screen readers can use them.
 export function slides(list, key) {
   if ($('.howto')) return;
   let i = 0;
-  const el = document.createElement('div');
-  el.className = 'howto'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'How to play');
-  document.body.append(el);
-  const layer = addLayer(() => close());
+  const el = sheet('<div class="hbody"><button type="button" class="tap" data-step="-1" aria-label="Previous"></button><button type="button" class="tap" data-step="1" aria-label="Next"></button><div class="hin" aria-live="polite"></div></div>', () => ls.set(key, 1));
+  el.classList.add('howto'); el.firstElementChild.setAttribute('aria-label', 'How to play');
+  const [back, next] = $$('.tap', el);
   const draw = () => {
     const s = list[i], last = i === list.length - 1;
-    el.innerHTML = `<button class="skip" data-skip>${last ? '' : 'Skip'}</button>
+    back.disabled = !i; next.disabled = last;
+    $('.hin', el).innerHTML = `${last ? '' : '<button class="skip" data-close>Skip</button>'}
       <div class="hslide"><div class="art">${s.art()}</div><h2>${s.t}</h2><p>${s.p}</p></div>
       <div class="dots">${list.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
-      <button class="btn block" data-next>${last ? 'Let’s play' : 'Next'}</button>`;
+      <div class="hfoot">${last ? '<button class="btn block" data-close>Let’s play</button>' : i ? '' : 'Tap the right side to go on, the left side to go back.'}</div>`;
+    el.firstElementChild.scrollTop = 0;
   };
-  const close = () => { ls.set(key, 1); el.remove(); removeLayer(layer); };
-  el.addEventListener('click', (e) => {
-    if (e.target.closest('[data-skip]')) close();
-    if (e.target.closest('[data-next]')) { if (i === list.length - 1) close(); else { i++; draw(); } }
-  });
+  el.addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b) { i += +b.dataset.step; draw(); } });
   draw();
 }

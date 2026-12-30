@@ -81,7 +81,7 @@ export function mePage(S, { badges, seenKey, ranks, rows, played, mark, kit, pet
   const head = (title, what) => `<div class="mhead"><b>${title}</b><button type="button" class="moreb" data-all="${what}" aria-label="More ${what}">More ${ico(I.fwd)}</button></div>`;
   const group = (title, list) => `<h3>${title} · ${list.filter(earned).length} of ${list.length}</h3><div class="bdgs">${list.map(badge).join('')}</div>`;
   const note = 'Only ranked games count, not practice.';
-  const allBadges = () => `<h2>Badges</h2><p class="sub">${got.length} of ${badges.length} earned. Tap a badge to see how to earn it. ${note}</p>${group('Seasons', badges.filter((b) => b[5]))}${group('All-time', badges.filter((b) => !b[5]))}<div class="acts"><button class="btn ghost" data-close>Close</button></div>`;
+  const allBadges = () => `<h2>Badges</h2><p class="sub">${got.length} of ${badges.length} earned. Tap a badge to see how to earn it. ${note}</p>${group('Seasons', badges.filter((b) => b[5]))}${group('All-time', badges.filter((b) => !b[5]))}`;
   const allStats = () => {
     const ever = seasonTally(rows, { from: '', to: '9' }), p = seasonOn(S.today), // every date lies between these two
       t = p && seasonTally(rows, p);
@@ -89,8 +89,7 @@ export function mePage(S, { badges, seenKey, ranks, rows, played, mark, kit, pet
     return `<h2>Your stats</h2><p class="sub">${note} Spotless means no mistakes and no hints.</p><div class="stats four">${main}</div>
       ${list([['Days played', ever.days], ['Best streak', days(u.bestStreak || 0)], ['Best day', bestDay(ever)], ['Stars earned', sum(rows, 'stars').toLocaleString()], ['Hints used', sum(rows, 'hints')], [kit.wrong, sum(rows, 'mistakes')]])}
       <h3>By game</h3><div class="stbl"><table><thead><tr><th></th><th>Solved</th><th>Best time</th><th>Average</th><th>Top score</th><th>${kit.clean}</th></tr></thead><tbody>${kit.games.map(([k, l]) => { const g = rows.filter((r) => r.game === k); return `<tr><th>${l}</th><td>${g.length}</td>${g.length ? `<td>${fmtTime(Math.min(...g.map((r) => r.ms)))}</td><td>${avg(g)}</td><td>${Math.max(...g.map((r) => r.score || 0))}</td><td>${Math.round((cleanOf(g) / g.length) * 100)}%</td>` : '<td>–</td>'.repeat(4)}</tr>`; }).join('')}</tbody></table></div>
-      ${t ? `<h3>${p.name}</h3>${list([['Points', t.points.toLocaleString()], ['Days played', `${t.days} of ${DAYS}`], ['Solved', t.solved], ['Best day', bestDay(t)], ['Fastest solve', t.solved ? fmtTime(t.fastest) : '–'], ['Goals', `${t.goals} of 3`]])}` : ''}
-      <div class="acts"><button class="btn ghost" data-close>Close</button></div>`;
+      ${t ? `<h3>${p.name}</h3>${list([['Points', t.points.toLocaleString()], ['Days played', `${t.days} of ${DAYS}`], ['Solved', t.solved], ['Best day', bestDay(t)], ['Fastest solve', t.solved ? fmtTime(t.fastest) : '–'], ['Goals', `${t.goals} of 3`]])}` : ''}`;
   };
   const tapBadge = (e) => { const b = e.target.closest('[data-bdg]'); if (b) toast(b.dataset.bdg, 3500); return !!b; };
   return {

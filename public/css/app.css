@@ -412,7 +412,7 @@ p { margin: 0; text-wrap: pretty; }
 .moremenu button[aria-pressed="true"] { background: var(--accent-soft); }
 .moremenu button:active { background: var(--paper2); }
 
-/* ---------- Home: champions of the month or season that just ended. A season's card has that season's colour (--sc) ---------- */
+/* ---------- Home: champions of the year, season or month that just ended. A season's card has that season's colour (--sc), a year's is gold brown ---------- */
 .champs { position: relative; margin-top: 14px; padding: 16px 14px 0; border-radius: 22px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 1.5px var(--line), var(--shadow); }
 .champs h2 { font-size: 1.25rem; font-weight: 800; padding-right: 40px; } .champs > p { color: var(--ink2); font-size: .84rem; }
 .champs .filt { margin: 10px -2px 8px; }
@@ -425,8 +425,10 @@ p { margin: 0; text-wrap: pretty; }
 .pl small { display: block; font: 500 .76rem var(--mono); color: var(--ink2); }
 .pl i { display: block; margin-top: 6px; padding-top: 5px; height: 30px; border-radius: 10px 10px 0 0; font: 800 1.1rem/1 var(--display); background: #E3B58F; color: #46200A; }
 .pl.p2 i { height: 40px; background: #D5DAE0; color: #2B2F35; } .pl.p1 i { height: 58px; padding-top: 10px; font-size: 1.5rem; background: #F6CF6B; color: #3D2A05; }
-.champs.season { background: var(--sc); color: #fff; box-shadow: var(--shadow); } .champs.season > p, .champs.season small { color: #fff; }
-.champs.season .filt button { color: #fff; box-shadow: 0 0 0 1.5px rgba(255,255,255,.5); } .champs.season .filt button[aria-pressed="true"] { background: #fff; color: var(--sc); box-shadow: none; }
+.champs.year { --sc: #7F5200; }
+.champs:is(.season, .year) { background: var(--sc); color: #fff; box-shadow: var(--shadow); } .champs:is(.season, .year) > p, .champs:is(.season, .year) small { color: #fff; }
+.champs:is(.season, .year) .filt button { color: #fff; box-shadow: 0 0 0 1.5px rgba(255,255,255,.5); } .champs:is(.season, .year) .filt button[aria-pressed="true"] { background: #fff; color: var(--sc); box-shadow: none; }
+#champs .caro { margin-top: 10px; } #champs .caro > .champs { margin: 0; box-shadow: none; } #champs .caro > .month { box-shadow: inset 0 0 0 1.5px var(--line); }
 
 /* ---------- seasonal themes (season.js sets data-season on <html>) ---------- */
 /* Same weight as the dark-mode block above, so these win by coming later. Board colours never change. */

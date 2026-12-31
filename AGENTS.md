@@ -175,12 +175,13 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
   Time Attack rows show hearts left and hints.
 - **Period totals** (`totals` in `backend.js`): nothing is stored per period. Players with `lastDate >= from` are listed, and the server adds up
   each one's results (`getAggregateFromServer`, sum and count), so past periods work and late results count. Cost: about two reads per
-  active player per list; `champs.js` keeps a list for five minutes. The podium loads one to four lists per visitor a day, so past about 60
+  active player per list; `champs.js` keeps a list for five minutes. The podium loads one to four lists per card a visitor sees each day, so past about 60
   active players it can use up the free 50,000 reads a day: store the winners or running totals then. Needs the
   (`uid`, [`diff` or `mode`,] `date`, `score`) indexes in `firestore.indexes.json`: deploy those and wait until they are built **before** hosting.
   The emulator does not enforce indexes.
-- **Champions** (`champions` in `champs.js`): podium on both Home screens, below the game cards so that they stay in view, for the month and the season that ended one to three days ago
-  (`justEnded`), one level at a time. One card: the season first, and closing it shows the month (both fall on 1 to 3 June). Closed cards are in
+- **Champions** (`champions` in `champs.js`): podium on both Home screens, below the game cards so that they stay in view, for the year, season and month that ended one to three days ago
+  (`justEnded`), one level at a time. Two cards (year and month on 1 to 3 January, season and month on 1 to 3 June) share one swipeable row (`banners` in `ui.js`), and the second
+  loads only when it comes into view, to save reads. Closed cards are in
   `purr:champs:<pet|myst>`, the day's top three in `purr:champs:<pet|myst>:top`. No results or no connection: no card.
 - **Score breakdown** (`scoreParts` in `puzzle.js`, `calcHtml` in `app.js`): shown on the result sheet and under a tapped leaderboard row (not All-time). Speed bonus is derived from the stored score so lines always add up; `scripts/verify-score.js` checks that.
 - **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar. `load()` shows it

@@ -37,8 +37,8 @@ for (const kind of ['week', 'month', 'season', 'year']) for (const day of ['2027
 expect('after the last season comes the next year', span(after(periodOf('season', '2027-12-20'))), '2028-01-02 2028-02-20');
 expect('before the first season', before(periodOf('season', '2027-01-05')), null);
 for (const [day, want] of [
-  ['2026-12-31', ''], ['2027-01-01', 'month 2026-12-01'], ['2027-01-03', 'month 2026-12-01'], ['2027-01-04', ''], ['2027-02-20', ''], ['2027-02-21', 'season 2027-01-02'],
-  ['2027-02-23', 'season 2027-01-02'], ['2027-02-24', ''], ['2027-06-01', 'season 2027-04-12, month 2027-05-01'], ['2027-12-18', 'season 2027-10-29'], ['2027-12-21', ''], ['2028-01-02', 'month 2027-12-01'],
+  ['2026-12-31', ''], ['2027-01-01', 'year 2026-01-01, month 2026-12-01'], ['2027-01-03', 'year 2026-01-01, month 2026-12-01'], ['2027-01-04', ''], ['2027-02-20', ''], ['2027-02-21', 'season 2027-01-02'],
+  ['2027-02-23', 'season 2027-01-02'], ['2027-02-24', ''], ['2027-06-01', 'season 2027-04-12, month 2027-05-01'], ['2027-12-18', 'season 2027-10-29'], ['2027-12-21', ''], ['2028-01-02', 'year 2027-01-01, month 2027-12-01'],
 ]) expect(`champions on ${day}`, justEnded(day).map((p) => `${p.kind} ${p.from}`).join(', '), want);
 
 // ---- each query of `totals` in backend.js needs its own index, which the emulator does not check ----

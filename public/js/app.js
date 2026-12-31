@@ -3,7 +3,7 @@ import { pet, mountSprite } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { nextHint, applyHint, unitCells } from './hints.js';
 import { createBackend, ls } from './backend.js';
-import { $, app, esc, ico, I, $$, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched } from './ui.js';
+import { $, app, esc, ico, I, $$, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, calm, banners, bindBanners } from './ui.js';
 import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champions } from './champs.js';
 import { periodOf, seasonBadges, extraLife } from './periods.js';
 import { isMissing, addResults } from './compare.js';
@@ -184,7 +184,6 @@ function go(tab) {
 // Taps show at once and are sent together every two seconds, because one Firestore document takes about one write a second.
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.4 2 12 2 8.2 2 5.3 4.2 3 7 3c2 0 3.8 1.1 5 3 1.2-1.9 3-3 5-3 2.8 0 5 2.3 5 5.2 0 3.8-3 7.200-10 12.8z"/></svg>';
 const love = { total: null, unsent: 0, busy: false, timer: null };
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 async function sendHearts() {
   clearTimeout(love.timer); love.timer = null;
   const n = Math.min(500, love.unsent); // the rules' limit for one write
@@ -229,15 +228,6 @@ const mysteryBanner = () => {
   return `<section class="mb soon" aria-label="New game coming soon">${faces}<span class="mbtext"><b>New game coming soon</b>1 January, 6 AM IST</span>
     <button type="button" class="heart"><span>${HEART}</span><b id="hearts">${love.total == null ? '' : love.total.toLocaleString()}</b><span class="vh">hearts. Tap to send one.</span></button></section>`;
 };
-// The banners at the top of Home: one stands alone, more share one swipeable row with a dot for each.
-const banners = (list) => (list.length < 2 ? list.join('') : `<section class="caro" aria-label="News">${list.join('')}</section>
-  <div class="cdots">${list.map((_, i) => `<button type="button" aria-label="Show banner ${i + 1} of ${list.length}" aria-pressed="${!i}"></button>`).join('')}</div>`);
-function bindBanners(el) {
-  const row = $('.caro', el); if (!row) return;
-  const dots = $$('.cdots button', el), width = () => row.scrollWidth - row.clientWidth, last = dots.length - 1;
-  row.addEventListener('scroll', () => { const at = Math.round(row.scrollLeft / width() * last); dots.forEach((d, i) => d.setAttribute('aria-pressed', i === at)); }, { passive: true });
-  dots.forEach((d, i) => d.addEventListener('click', () => row.scrollTo({ left: width() * i / last, behavior: calm() ? 'auto' : 'smooth' })));
-}
 function bindHeart(el) {
   const btn = $('.heart', el); if (!btn) return;
   btn.addEventListener('click', () => tapHeart(btn));

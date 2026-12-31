@@ -38,8 +38,8 @@ export function after(p) {
   const next = periodOf(p.kind, addDays(p.to, 1));
   return next.from === p.from ? season(year(p.from) + 1, 0) : next; // the days after the last season still point at it
 }
-// Periods whose champions Home shows on `day`: those that ended one to three days ago. The season comes first.
-export const justEnded = (day) => ['season', 'month'].map((k) => periodOf(k, addDays(day, -3))).filter((p) => p && p.to < day && p.to >= addDays(day, -3));
+// Periods whose champions Home shows on `day`: those that ended one to three days ago. The longest comes first.
+export const justEnded = (day) => ['year', 'season', 'month'].map((k) => periodOf(k, addDays(day, -3))).filter((p) => p && p.to < day && p.to >= addDays(day, -3));
 
 // ---- a player's own season: progress, goals and badges ----
 // `rows` are ranked results with their `date` and `game`. Everything is worked out from them, nothing is stored.

@@ -99,6 +99,17 @@ export function sheet(html, onClose) {
   return el;
 }
 
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Banners on Home: one stands alone, more share one swipeable row with a dot for each.
+export const banners = (list, label = 'News') => (list.length < 2 ? list.join('') : `<section class="caro" aria-label="${label}">${list.join('')}</section>
+  <div class="cdots">${list.map((_, i) => `<button type="button" aria-label="Show banner ${i + 1} of ${list.length}" aria-pressed="${!i}"></button>`).join('')}</div>`);
+export function bindBanners(el) {
+  const row = $('.caro', el); if (!row) return;
+  const dots = $$('.cdots button', el), width = () => row.scrollWidth - row.clientWidth, last = dots.length - 1;
+  row.addEventListener('scroll', () => { const at = Math.round(row.scrollLeft / width() * last); dots.forEach((d, i) => d.setAttribute('aria-pressed', i === at)); }, { passive: true });
+  dots.forEach((d, i) => d.addEventListener('click', () => row.scrollTo({ left: width() * i / last, behavior: calm() ? 'auto' : 'smooth' })));
+}
+
 // Petdoku Mystery opens at this moment. Before it, Petdoku's banner says "coming soon" and /mystery sends visitors back.
 // Local and preview-channel pages are always open; there, ?launch=soon or ?launch=live picks the banner.
 const MYSTERY_LAUNCH = Date.parse('2027-01-01T06:00:00+05:30');

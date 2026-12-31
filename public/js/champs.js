@@ -1,9 +1,9 @@
 // What both games share for weeks, months, seasons and years: the More menu and period bar on Ranks, and the
-// champions podium on Home.
+// champions banners on Home.
 import { pet } from './pets.js';
 import { ls } from './backend.js';
 import { PERIODS, periodOf, before, after, justEnded } from './periods.js';
-import { $, $$, esc, ico, I, banners, bindBanners } from './ui.js';
+import { $, $$, esc, ico, I, dropBanner } from './ui.js';
 
 // ---- totals ----
 // A list costs one read per player, so it is kept for five minutes; sending a result clears it. The promise is
@@ -51,11 +51,17 @@ export function periodBar(p, min, today) {
 export const step = (p, dir) => (dir < 0 ? before(p) : after(p)).from;
 
 // ---- Home ----
-// Fills `box` with a podium for each year, season and month that ended in the last three days, until the player closes it.
-// `id` names the game in storage, `games` are its [key, name] pairs, `min` is its first day with results.
-// recap(p): opens the player's own recap of season p, or null when there is none.
-export function champions(box, { be, today, me, id, games, min, recap }) {
-  const seen = `purr:champs:${id}`, closed = ls.get(seen, []);
+// One banner with a podium for each year, season and month that ended in the last three days.
+// `games` are the game's [key, name] pairs, `min` is its first day with results.
+export const champBanners = (today, min, games) => justEnded(today).filter((p) => p.to >= min).map((p) => {
+  const title = `${p.theme ? p.theme.name : p.name.replace(/ \d+$/, '')} champions`;
+  return `<section class="champb ${p.kind}" data-champ="${p.kind}" ${p.theme ? `style="--sc:${p.theme.colour}"` : ''} aria-label="${title}">
+    <h2>${title}</h2><p>${p.theme ? `Season ${p.n}, ${p.dates}` : `Most points in the ${p.kind}`}</p>
+    <div class="filt" role="group" aria-label="Winners in"><span aria-hidden="true">Winners in</span>${games.map(([k, l]) => `<button type="button" data-ch="${k}">${l}</button>`).join('')}</div>
+    <div class="podium" aria-live="polite"></div></section>`;
+});
+// Fills the podiums. `id` names the game in storage. recap(p): opens the player's own recap of season p, or null when there is none.
+export function bindChampions(el, { be, today, me, id, games, recap }) {
   // The top three are kept for the day, so Home does not add them up again on every visit.
   const store = `purr:champs:${id}:top`, saved = ls.get(store), tops = saved?.name === today ? saved.tops : {};
   const get = async (p, k) => {
@@ -63,44 +69,24 @@ export function champions(box, { be, today, me, id, games, min, recap }) {
     if (!top[k]) { top[k] = (await totals(be, p, k)).slice(0, 3).map(({ uid, username, avatar, points }) => ({ uid, username, avatar, points })); if (top[k].length) ls.set(store, { name: today, tops }); }
     return top[k];
   };
-  const html = (p) => {
-    const title = `${p.theme ? p.theme.name : p.name.replace(/ \d+$/, '')} champions`;
-    return `<section class="champs ${p.kind}" ${p.theme ? `style="--sc:${p.theme.colour}"` : ''} aria-label="${title}">
-    <button type="button" class="chx" aria-label="Close">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
-    <h2>${title}</h2><p>${p.theme ? `Season ${p.n}, ${p.dates}` : `Most points in the ${p.kind}`}</p>
-    <div class="filt" role="group" aria-label="Level">${games.map(([k, l]) => `<button type="button" data-ch="${k}">${l}</button>`).join('')}</div>
-    <div class="podium" aria-live="polite"></div>${p.theme && recap?.(p) ? '<button type="button" class="ownrecap">See your season</button>' : ''}</section>`;
-  };
-  // Makes one card work. Returns what loads it: that costs reads, so in a row it waits until the card is in view.
-  const bind = (el, p, drop) => {
-    const pod = $('.podium', el);
+  $$('[data-champ]', el).forEach(async (box) => {
+    const p = justEnded(today).find((x) => x.kind === box.dataset.champ), pod = $('.podium', box), own = p.theme && recap(p);
     let shown;
     const draw = async (k) => {
       shown = k;
-      $$('[data-ch]', el).forEach((b) => b.setAttribute('aria-pressed', b.dataset.ch === k));
+      $$('[data-ch]', box).forEach((b) => b.setAttribute('aria-pressed', b.dataset.ch === k));
       if (!tops[p.kind]?.[k]) pod.innerHTML = '';
       const list = await get(p, k).catch((e) => { console.warn('Champions not loaded', e); return null; });
       if (shown !== k) return;
       pod.innerHTML = !list ? '<p>Could not load the champions.</p>' : !list.length ? '<p>No one finished this one.</p>'
         : [0, 1, 2].map((i) => { const u = list[i]; return u ? `<div class="pl p${i + 1}" style="order:${[2, 1, 3][i]}">${pet(u.avatar)}<b class="${u.uid === me ? 'me' : ''}">@${esc(u.username)}</b><small>${u.points.toLocaleString()} pts</small><i>${i + 1}</i></div>` : `<div style="order:${[2, 1, 3][i]}"></div>`; }).join('');
     };
-    $('.ownrecap', el)?.addEventListener('click', () => recap(p)());
-    $('.chx', el).addEventListener('click', () => { ls.set(seen, [...ls.get(seen, []), p.kind + p.from].slice(-6)); drop(); });
-    el.addEventListener('click', (e) => { const b = e.target.closest('[data-ch]'); if (b) draw(b.dataset.ch); });
-    // Start with the first level someone finished; nothing to show, or no connection: no card.
-    return async () => {
-      try {
-        for (const [k] of games) if ((await get(p, k)).length) { if (!shown) await draw(k); return; }
-      } catch (e) { console.warn('Champions not loaded', e); }
-      if (!shown) drop();
-    };
-  };
-  const show = (list) => {
-    box.innerHTML = banners(list.map(html), 'Champions'); bindBanners(box);
-    const cards = $$('.champs', box), start = cards.map((el, i) => bind(el, list[i], () => show(list.filter((p) => p !== list[i]))));
-    if (cards.length < 2) { start[0]?.(); return; }
-    const view = new IntersectionObserver((seenNow) => seenNow.forEach((x) => { if (x.isIntersecting) { view.unobserve(x.target); start[cards.indexOf(x.target)](); } }), { root: $('.caro', box), threshold: .3 });
-    cards.forEach((el) => view.observe(el));
-  };
-  show(justEnded(today).filter((p) => p.to >= min && !closed.includes(p.kind + p.from)));
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-ch]'); if (b) draw(b.dataset.ch); });
+    if (own) { $('h2', box).insertAdjacentHTML('beforebegin', '<button type="button" class="ownrecap">Your season</button>'); $('.ownrecap', box).addEventListener('click', own); }
+    // Start with the first level someone finished; nothing to show, or no connection: no banner.
+    try {
+      for (const [k] of games) if ((await get(p, k)).length) { if (!shown) draw(k); return; }
+    } catch (e) { console.warn('Champions not loaded', e); }
+    if (!shown) dropBanner(box);
+  });
 }

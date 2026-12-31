@@ -375,9 +375,9 @@ p { margin: 0; text-wrap: pretty; }
 .copynote.ok { color: var(--sage); font-weight: 700; }
 
 /* ---------- Petdoku Mystery banner on Home: that game's night colours, the same in light and dark ---------- */
-.lifeb { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 9px 14px; border-radius: 16px; background: var(--card); box-shadow: 0 0 0 2px #D32F45; }
+.lifeb { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 2px #D32F45; }
 .lifeb i { flex: none; font: normal 1.9rem/1 var(--body); color: #D32F45; } .lifeb p { font-size: .86rem; line-height: 1.3; color: var(--ink2); } .lifeb b { display: block; font: 800 1rem/1.2 var(--display); color: var(--ink); }
-.mb { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 66px; margin-bottom: 14px; padding: 8px 12px 8px 10px; border-radius: 18px; background: #131D36; color: #C6CFE4; text-decoration: none; box-shadow: var(--shadow); }
+.mb { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 10px; border-radius: 16px; background: #131D36; color: #C6CFE4; text-decoration: none; }
 .mbwin { position: relative; flex: none; width: 52px; height: 50px; overflow: hidden; border: 3px solid #0A1020; border-radius: 6px 6px 2px 2px; background: #F6CF6B; }
 .mbwin .cat { position: absolute; width: 30px; bottom: -6px; left: -2px; } .mbwin .cat + .cat { left: auto; right: -3px; bottom: -5px; }
 .mb.soon .mbwin .cat { filter: brightness(0); opacity: .82; animation: peek 5s ease-in-out infinite; } .mb.soon .mbwin .cat + .cat { animation-delay: -2.2s; }
@@ -396,12 +396,23 @@ p { margin: 0; text-wrap: pretty; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .mb .cat, .heart svg { animation: none !important; } }
 
-/* two or more banners on Home: one row to swipe, a dot for each. The row reaches the screen's edges, so nothing is cut off mid-swipe */
-.caro { display: flex; gap: 12px; margin: -4px -16px 0; padding: 4px 16px 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } /* no overscroll-behavior: with it, a right swipe on the first banner leaves the page in Chrome */
-.caro::-webkit-scrollbar { display: none; }
-.caro > * { flex: 0 0 100%; margin: 0; scroll-snap-align: center; scroll-snap-stop: always; box-shadow: none; } .caro > .lifeb { box-shadow: inset 0 0 0 2px #D32F45; }
-.cdots { display: flex; justify-content: center; margin-bottom: 4px; } .cdots button { padding: 9px 5px; }
-.cdots button::before { content: ''; display: block; width: 8px; height: 8px; border-radius: 99px; background: var(--ink2); opacity: .4; transition: width .2s var(--ease); } .cdots [aria-pressed="true"]::before { width: 20px; background: var(--accent); opacity: 1; }
+/* the banners on Home: one row to swipe. .tall: with podiums, all slides are podium height and the slim banners share one (.newsb). The row reaches the screen's edges, so nothing is cut off mid-swipe */
+.caro { display: flex; gap: 12px; margin: -4px -16px 0; padding: 4px 16px 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } /* no overscroll-behavior: with it, a right swipe on the first banner leaves the page in Chrome */
+.caro::-webkit-scrollbar, .caro:empty { display: none; }
+.caro > * { flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: center; scroll-snap-stop: always; } .caro :is(.lifeb, .mb) { min-height: 74px; }
+.caro.tall > * { min-height: 242px; border-radius: 22px; }
+.newsb { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 12px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); } .newsb h2 { padding-left: 4px; font-size: 1.2rem; line-height: 1.2; font-weight: 800; }
+/* The dots; the active one is the timer (bindBanners in ui.js). */
+.cdots { display: flex; justify-content: center; margin: -8px 0 4px; } .cdots:not(:has(button + button)) { display: none; }
+.cdots button { position: relative; padding: 9px 5px; }
+.cdots button::before { content: ''; display: block; width: 8px; height: 8px; border-radius: 99px; background: var(--ink2); opacity: .4; transition: width .2s var(--ease); } .cdots [aria-pressed="true"]::before { width: 28px; }
+.cdots [aria-pressed="true"]::after { content: ''; position: absolute; left: 5px; top: 9px; width: 28px; height: 8px; border-radius: 99px; background: var(--accent); transform-origin: left; animation: dotfill 2s linear both; }
+.cdots.still button::after { animation: none; }
+.cdots.hold button::after { animation: none; transform: scaleX(0); }
+#news:has(:focus-visible) .cdots button::after, html:has(.scrim) .cdots button::after { animation-play-state: paused; }
+@media (hover: hover) and (pointer: fine) { #news:hover .cdots button::after { animation-play-state: paused; } }
+@media (prefers-reduced-motion: reduce) { .cdots button::after { animation: none !important; } }
+@keyframes dotfill { from { transform: scaleX(0); } }
 
 /* ---------- Ranks: the More menu. It sits outside .filt, which scrolls sideways and would cut it off ---------- */
 .filtbox { position: relative; z-index: 5; }
@@ -412,23 +423,21 @@ p { margin: 0; text-wrap: pretty; }
 .moremenu button[aria-pressed="true"] { background: var(--accent-soft); }
 .moremenu button:active { background: var(--paper2); }
 
-/* ---------- Home: champions of the year, season or month that just ended. A season's card has that season's colour (--sc), a year's is gold brown ---------- */
-.champs { position: relative; margin-top: 14px; padding: 16px 14px 0; border-radius: 22px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 1.5px var(--line), var(--shadow); }
-.champs h2 { font-size: 1.25rem; font-weight: 800; padding-right: 40px; } .champs > p { color: var(--ink2); font-size: .84rem; }
-.champs .filt { margin: 10px -2px 8px; }
-.chx { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; }
-.chx svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; }
-.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; min-height: 176px; text-align: center; }
+/* ---------- Home: champions of the year, season or month that just ended. --sc: the season's colour, gold brown for a year ---------- */
+.champb { position: relative; display: flex; flex-direction: column; padding: 14px 14px 0; overflow: hidden; background: var(--sc, var(--card)); }
+.champb h2 { font-size: 1.2rem; line-height: 1.2; font-weight: 800; } .champb > p { color: var(--ink2); font-size: .84rem; }
+.champb .filt { flex: none; align-items: center; margin: 6px -2px 4px; } .champb .filt span { flex: none; margin-right: 2px; font-size: .76rem; } .champb .filt button { padding: 7px 8px; } @media (max-width: 379px) { .champb .filt span { display: none; } }
+.champb.year { --sc: #7F5200; } .caro > .champb.month { box-shadow: inset 0 0 0 1.5px var(--line); }
+:is(.champb:not(.month), #mystery .champb) { color: #fff; } :is(.champb:not(.month), #mystery .champb) :is(p, small) { color: #fff; }
+:is(.champb:not(.month), #mystery .champb) .filt button { color: #fff; box-shadow: 0 0 0 1.5px rgba(255,255,255,.5); } :is(.champb:not(.month), #mystery .champb) .filt button[aria-pressed="true"] { background: #fff; color: var(--sc); box-shadow: none; }
+.ownrecap { position: absolute; right: 6px; top: 26px; min-height: 34px; padding: 0 8px; font-weight: 700; font-size: .84rem; text-decoration: underline; text-underline-offset: 3px; }
+.podium { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; min-height: 136px; text-align: center; }
 .podium > p { grid-column: 1 / -1; align-self: center; font-size: .9rem; }
-.pl .cat { width: 48px; margin: 0 auto 2px; } .pl.p1 .cat { width: 64px; }
-.pl b { display: block; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pl b.me { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
-.pl small { display: block; font: 500 .76rem var(--mono); color: var(--ink2); }
-.pl i { display: block; margin-top: 6px; padding-top: 5px; height: 30px; border-radius: 10px 10px 0 0; font: 800 1.1rem/1 var(--display); background: #E3B58F; color: #46200A; }
-.pl.p2 i { height: 40px; background: #D5DAE0; color: #2B2F35; } .pl.p1 i { height: 58px; padding-top: 10px; font-size: 1.5rem; background: #F6CF6B; color: #3D2A05; }
-.champs.year { --sc: #7F5200; }
-.champs:is(.season, .year) { background: var(--sc); color: #fff; box-shadow: var(--shadow); } .champs:is(.season, .year) > p, .champs:is(.season, .year) small { color: #fff; }
-.champs:is(.season, .year) .filt button { color: #fff; box-shadow: 0 0 0 1.5px rgba(255,255,255,.5); } .champs:is(.season, .year) .filt button[aria-pressed="true"] { background: #fff; color: var(--sc); box-shadow: none; }
-#champs .caro { margin-top: 10px; } #champs .caro > .champs { margin: 0; box-shadow: none; } #champs .caro > .month { box-shadow: inset 0 0 0 1.5px var(--line); }
+.pl .cat { display: block; width: 42px; margin: 0 auto 2px; } .pl.p1 .cat { width: 54px; }
+.pl b { display: block; font-size: .82rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pl b.me { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.pl small { display: block; font: 500 .76rem/1.3 var(--mono); color: var(--ink2); }
+.pl i { display: block; margin-top: 4px; padding-top: 4px; height: 24px; border-radius: 10px 10px 0 0; font: 800 1.05rem/1 var(--display); background: #E3B58F; color: #46200A; }
+.pl.p2 i { height: 32px; padding-top: 7px; background: #D5DAE0; color: #2B2F35; } .pl.p1 i { height: 44px; padding-top: 9px; font-size: 1.5rem; background: #F6CF6B; color: #3D2A05; }
 
 /* ---------- seasonal themes (season.js sets data-season on <html>) ---------- */
 /* Same weight as the dark-mode block above, so these win by coming later. Board colours never change. */
@@ -634,4 +643,3 @@ button.row{width:100%;text-align:left}
 .stbl th, .stbl td { padding: 7px 4px; text-align: right; border-bottom: 1px solid var(--line); } .stbl thead th { font-size: .7rem; line-height: 1.15; vertical-align: bottom; color: var(--ink2); } .stbl th:first-child { text-align: left; padding-left: 0; }
 .recap { text-align: center; } .recap > i { display: block; font-style: normal; font-size: 3rem; line-height: 1.1; } .recap .stats { margin: 14px 0; } .recap .stat b { font-size: 1.5rem; } .recap .stat small { font-size: .9rem; } .recap .goals { margin-bottom: 16px; }
 .seas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 6px; max-width: 320px; } .seas span { display: grid; justify-items: center; gap: 4px; width: 72px; font-size: .74rem; font-weight: 700; line-height: 1.15; text-align: center; } .seas i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--card); box-shadow: 0 0 0 1.5px var(--line); font-style: normal; font-size: 1.6rem; }
-.ownrecap { display: block; width: 100%; min-height: 48px; margin: 0; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

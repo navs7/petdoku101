@@ -4,13 +4,14 @@ import { levelFor, dateKey, parseKey, addDays, fmtTime } from './puzzle.js';
 import { pet, mountSprite, ANIMALS } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { createBackend, MYSTERY, ls } from './backend.js';
-import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, TEST_HOST } from './ui.js';
+import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, TEST_HOST, banners, bindBanners } from './ui.js';
 import { compare, mePage, linkGoogle, unlocked, levelOf, forgetEntries, seasonRecap, lifeBanner, SEASON_SLIDE } from './stats.js';
-import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champions } from './champs.js';
+import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champBanners, bindChampions } from './champs.js';
 import { periodOf, seasonBadges, extraLife } from './periods.js';
 import { isMissing } from './compare.js';
 import * as M from './mystery-rules.js';
 import { furniture, pieceArt, FLOORS, labelCell } from './mystery-art.js';
+import { intro } from './mystery-intro.js';
 
 const START = '2026-12-25';  // first board; days before today are practice
 const LAUNCH = '2027-01-01'; // first day with leaderboards
@@ -131,8 +132,9 @@ function go(tab) {
   $('.nav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   scrollTo(0, 0);
   view.bind($('.screen'));
-  if (tab === 'home' && !ls.get('purr:myst:seenHowTo')) howTo();
+  if (tab === 'home' && !$('.intro')) firstHowTo();
 }
+const firstHowTo = () => { if (!ls.get('purr:myst:seenHowTo')) howTo(); };
 
 // ---------------- home ----------------
 // A level on a day: its result, if solved, and one word for its state.
@@ -162,13 +164,14 @@ function home() {
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Case ${levelFor(t)} of 365</small><h1>Who took the treats?</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
       <p class="sub">Use the clues to place every pet. The thief was alone in a room with the owner of the treats.</p>
       ${house()}</div>
-      ${lifeBanner(rows(), t, KIT.life)}<div class="files">${LEVELS.map(levelCard(t)).join('')}</div><div id="champs"></div>
+      <div id="news">${banners(champBanners(t, LAUNCH, GAMES), [lifeBanner(rows(), t, KIT.life)].filter(Boolean))}</div><div class="files">${LEVELS.map(levelCard(t)).join('')}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${week.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i>${LEVELS.map((lv) => `<em class="l ${H[d]?.[lv] ? 'on' : ''}"></em>`).join('')}</i></div>`).join('')}</div>
       <p class="next">Next cases in <b id="cd">${untilMidnight()}</b></p>
       <p class="links"><button class="link" data-how>How to play</button><a class="link" href="/${DEMO ? '?demo' : ''}">Play Petdoku</a></p>`,
     bind(el) {
-      champions($('#champs', el), { be: S.be, today: t, me: S.me.uid, id: 'myst', games: GAMES, min: LAUNCH, recap: (p) => seasonRecap(rows(), p, KIT) });
+      bindBanners(el);
+      bindChampions(el, { be: S.be, today: t, me: S.me.uid, id: 'myst', games: GAMES, recap: (p) => seasonRecap(rows(), p, KIT) });
       $('#theme', el).addEventListener('click', (e) => toggleTheme(e.currentTarget));
       const shareLv = (b) => shareSheet(shareText(t, b.dataset.shareLv, recOf(t, b.dataset.shareLv)));
       el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys
@@ -592,4 +595,14 @@ const HOW = [
 const howTo = () => slides(HOW, 'purr:myst:seenHowTo');
 
 if (DEMO) window.__game = () => G; // for testing in demo mode only
-if (TEST_HOST || launched()) boot(); else location.replace('/');
+// The first visit starts with the story, while the page loads behind it. On test hosts ?intro shows it again.
+if (TEST_HOST || launched()) {
+  const ready = boot().catch((e) => console.error(e));
+  if (!ls.get('purr:myst:seenIntro') || (TEST_HOST && new URLSearchParams(location.search).has('intro'))) {
+    intro(ready).then(async () => {
+      ls.set('purr:myst:seenIntro', 1);
+      await ready; await new Promise((r) => setTimeout(r, 900)); // a look at the home screen before How to play opens
+      if (S.me && S.tab === 'home' && !inGame() && !$('.scrim')) firstHowTo();
+    });
+  }
+} else location.replace('/');

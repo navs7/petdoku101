@@ -100,14 +100,34 @@ export function sheet(html, onClose) {
 }
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Banners on Home: one stands alone, more share one swipeable row with a dot for each.
-export const banners = (list, label = 'News') => (list.length < 2 ? list.join('') : `<section class="caro" aria-label="${label}">${list.join('')}</section>
-  <div class="cdots">${list.map((_, i) => `<button type="button" aria-label="Show banner ${i + 1} of ${list.length}" aria-pressed="${!i}"></button>`).join('')}</div>`);
+// Banners at the top of Home: one row to swipe. With podiums (`tall`) every slide is as tall as a podium and the `slim` banners share
+// the last one; without, the row is slim with one banner a slide. So its height never changes while it slides.
+// With two or more slides there is a dot for each, and the row slides by itself: the active dot fills up in 2 seconds (a CSS animation)
+// and its end brings the next slide. A touch empties the dot; a mouse over the row, keyboard focus or an open sheet holds it (app.css);
+// choosing a level on a podium stops it until Home opens again. No animation under prefers-reduced-motion, so no sliding.
+const dots = (n) => [...Array(n)].map((_, i) => `<button type="button" aria-label="Show banner ${i + 1}" aria-pressed="${!i}"></button>`).join('');
+export function banners(tall, slim) {
+  const list = tall.length && slim.length ? [...tall, `<section class="newsb"><h2>What's new</h2>${slim.join('')}</section>`] : [...tall, ...slim];
+  return list.length ? `<section class="caro ${tall.length ? 'tall' : ''}" aria-label="News">${list.join('')}</section><div class="cdots">${dots(list.length)}</div>` : '';
+}
 export function bindBanners(el) {
   const row = $('.caro', el); if (!row) return;
-  const dots = $$('.cdots button', el), width = () => row.scrollWidth - row.clientWidth, last = dots.length - 1;
-  row.addEventListener('scroll', () => { const at = Math.round(row.scrollLeft / width() * last); dots.forEach((d, i) => d.setAttribute('aria-pressed', i === at)); }, { passive: true });
-  dots.forEach((d, i) => d.addEventListener('click', () => row.scrollTo({ left: width() * i / last, behavior: calm() ? 'auto' : 'smooth' })));
+  const box = $('.cdots', el), last = () => box.children.length - 1, width = () => row.scrollWidth - row.clientWidth;
+  const at = () => (width() ? Math.round(row.scrollLeft / width() * last()) : 0);
+  const go = (i) => row.scrollTo({ left: width() * i / last(), behavior: calm() ? 'auto' : 'smooth' });
+  row.addEventListener('scroll', () => { const now = at(); [...box.children].forEach((d, i) => d.setAttribute('aria-pressed', i === now)); }, { passive: true });
+  box.addEventListener('click', (e) => { const i = [...box.children].indexOf(e.target); if (i >= 0) go(i); });
+  box.addEventListener('animationend', () => go(at() < last() ? at() + 1 : 0));
+  row.addEventListener('touchstart', () => box.classList.add('hold'), { passive: true });
+  for (const end of ['touchend', 'touchcancel']) row.addEventListener(end, () => box.classList.remove('hold'));
+  row.addEventListener('click', (e) => { if (e.target.closest('.filt')) box.classList.add('still'); });
+}
+// Takes a podium without results out. When it was the last one, the row becomes slim.
+export function dropBanner(b) {
+  const row = b.parentElement, news = $('.newsb', row);
+  b.remove();
+  if (!$('.champb', row)) { row.classList.remove('tall'); news?.replaceWith(...[...news.children].slice(1)); }
+  row.scrollLeft = 0; row.nextElementSibling.innerHTML = dots(row.children.length);
 }
 
 // Petdoku Mystery opens at this moment. Before it, Petdoku's banner says "coming soon" and /mystery sends visitors back.

@@ -36,6 +36,7 @@ results are rejected by the old rules.
 | `public/index.html` | Shell page; loads `js/app.js` |
 | `public/mystery.html`, `public/js/mystery.js`, `public/css/mystery.css` | The second game, Petdoku Mystery, at `/mystery` (see its section) |
 | `public/js/mystery-rules.js` | Mystery clue meanings, wording, deduction engine, bands, scoring; no DOM |
+| `public/js/mystery-intro.js` | Mystery's first-visit story and colour surge |
 | `public/js/mystery-art.js` | Mystery furniture (SVG) and floors |
 | `public/mystery.json` | Mystery boards: `easy`, `moderate`, `hard`, 365 each |
 | `scripts/mystery-gen.js`, `scripts/build-mystery.js`, `scripts/verify-mystery.js` | Mystery generator (not shipped), bank builder, checks |
@@ -49,7 +50,7 @@ results are rejected by the old rules.
 | `public/js/backend.js` | Two backends with one interface: local demo (localStorage) and Firebase |
 | `public/js/pets.js` | SVG sprite for the nine animals (`dressPets` redraws it with accessories) |
 | `public/js/periods.js` | Season calendar (`THEMES`, `seasonOn`) and the weeks, months, seasons and years that lists add up (`periodOf`, `justEnded`); no DOM |
-| `public/js/champs.js` | Shared by both games: Ranks filter row with the More menu, period bar, cached `totals`, champions podium on Home |
+| `public/js/champs.js` | Shared by both games: Ranks filter row with the More menu, period bar, cached `totals`, champions banners and podium on Home |
 | `public/js/season.js` | Seasonal themes: look for a day (`seasonFor`), pet accessories, decoration layer; also the solve shower (`celebrate`, all year) |
 | `public/js/firebase-config.js` | Public web config and the App Check site key (both public by design; `firestore.rules` and App Check protect the data) |
 | `public/css/app.css` | All styles; colour tokens on `:root`, dark mode via `prefers-color-scheme` |
@@ -124,7 +125,7 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 - **Launch**: 1 January 2027, 6:00 IST (owner's decision), kept by `launched()` in `ui.js`, not by the deploy: before that moment `/mystery` sends
   live visitors to Petdoku. Local and preview-channel pages (`TEST_HOST`) are always open; there `?launch=soon|live` picks Petdoku's banner.
 - **Banner on Petdoku's Home** (`mysteryBanner` in `app.js`): "coming soon" with a heart counter until the launch, then a link to the game in a
-  new tab, until 10 January 2027 (`MYSTERY_BANNER_END`, owner's decision). From the launch on, the footer of Home has a permanent link too. When the extra-life strip shows too, `banners` puts both in one swipeable row (`.caro`, native scroll snapping). An open page switches by itself. Hearts are one document, `counters/mysteryHearts`: taps show at once and go out together every 2 s
+  new tab, until 10 January 2027 (`MYSTERY_BANNER_END`, owner's decision). From the launch on, the footer of Home has a permanent link too. An open page switches by itself. Hearts are one document, `counters/mysteryHearts`: taps show at once and go out together every 2 s
   (at most 500 a write, also in `firestore.rules`); the number is read once per page visit, not live. The rules have no time limit on purpose. Boards start on 25 Dec 2026
   (`START`); days before today are practice. Leaderboards start at `LAUNCH`.
 - **Levels**: Easy 6×6, Moderate 7×7, Hard 9×9. Board = `mystery.json[level][levelFor(date) - 1]`. No generator ships, so a failed
@@ -144,12 +145,14 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
   see different names on the same board; everything stored goes by pet number. Never put a pet's name in shared text.
 - **Give up** (`askGiveUp`, `reveal`): shows the solution, saves no result. On a ranked day `purr:myst:quit:…` locks the case until the date
   changes (this browser only); practice can be tried again.
+- **First visit** (`mystery-intro.js`, end of `mystery.css`): a 15 second story over the loading page, then circles of colour and a growing hole (`--hole`, a mask) uncover it. One CSS timeline; the surge waits for the last
+  animation (`getAnimations`), so nothing in it may repeat forever. Shown once per browser (`purr:myst:seenIntro`), not under `prefers-reduced-motion`; Skip and Back end it. `?intro` replays it on test hosts. How to play opens after it.
 - **Undo** restores a snapshot of pets, notes and crosses (`change()`), one per action.
 - **Backend**: `createBackend(MYSTERY)`. Results in `mysteryDays/{date_level}/solves/{uid}`, stats in `mysteryStats/{uid}` (numbers and dates
   only; names come from `users`). Petdoku's totals are never touched. The results collection must not be called `entries`: Compare and
   history read every collection with that name.
 - **Limits**: `MAX_WRONG` / `MAX_HINTS` (200) must match `MYSTERY.maxWrong` and `firestore.rules`. `scoreMystery` is mirrored in `validSolve`.
-- **Storage**: `purr:myst:hist:<uid>`, `purr:myst:game:<uid>:<level>:<date>`, `purr:myst:quit:<uid>:<level>:<date>`, `purr:myst:seenHowTo`, `purr:myst:badges:<uid>`; demo only: `purr:myst:entries:<dayId>`,
+- **Storage**: `purr:myst:hist:<uid>`, `purr:myst:game:<uid>:<level>:<date>`, `purr:myst:quit:<uid>:<level>:<date>`, `purr:myst:seenHowTo`, `purr:myst:seenIntro`, `purr:myst:badges:<uid>`; demo only: `purr:myst:entries:<dayId>`,
   `purr:myst:stats`.
 - `firebase.json` rewrites `/mystery` before the catch-all; `scripts/serve.js` does the same. The page uses absolute asset paths.
 - **Me and Compare** use `stats.js`, as in Petdoku, with Mystery's own `badges`, `TITLES` and levels; both read `mysteryStats` and `solves`
@@ -175,14 +178,16 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
   Time Attack rows show hearts left and hints.
 - **Period totals** (`totals` in `backend.js`): nothing is stored per period. Players with `lastDate >= from` are listed, and the server adds up
   each one's results (`getAggregateFromServer`, sum and count), so past periods work and late results count. Cost: about two reads per
-  active player per list; `champs.js` keeps a list for five minutes. The podium loads one to four lists per card a visitor sees each day, so past about 60
+  active player per list; `champs.js` keeps a list for five minutes. Each champions banner loads one to four lists per visitor a day, so past about 60
   active players it can use up the free 50,000 reads a day: store the winners or running totals then. Needs the
   (`uid`, [`diff` or `mode`,] `date`, `score`) indexes in `firestore.indexes.json`: deploy those and wait until they are built **before** hosting.
   The emulator does not enforce indexes.
-- **Champions** (`champions` in `champs.js`): podium on both Home screens, below the game cards so that they stay in view, for the year, season and month that ended one to three days ago
-  (`justEnded`), one level at a time. Two cards (year and month on 1 to 3 January, season and month on 1 to 3 June) share one swipeable row (`banners` in `ui.js`), and the second
-  loads only when it comes into view, to save reads. Closed cards are in
-  `purr:champs:<pet|myst>`, the day's top three in `purr:champs:<pet|myst>:top`. No results or no connection: no card.
+- **Banners on Home** (`banners(tall, slim)`, `bindBanners` in `ui.js`, `.caro` in `app.css`): one row at the top of both Home screens. Podiums are tall (242 px), the others slim (74 px; owner's decision). On days with a
+  podium every slide is tall and the slim ones are stacked in a last slide, "What's new"; otherwise one slim banner a slide. The height must never change while it slides, or the Play buttons move under the finger.
+  It slides every 2 seconds (owner's decision) and after the last goes to the first. The timer is the CSS animation that fills the active dot (`animationend`), so holding the animation holds the row; a touch starts it again, and
+  choosing a level stops it until Home opens again. No `overscroll-behavior` on the row: with it, a right swipe on the first banner leaves the page in Chrome. Mystery's house is lower on days with a podium.
+- **Champions** (`champBanners`, `bindChampions` in `champs.js`): a banner for the year, season and month that ended one to three days ago (`justEnded`), with a podium and
+  level buttons, starting at the first level someone finished. The day's top three are in `purr:champs:<pet|myst>:top`. No results or no connection: the banner goes.
 - **Score breakdown** (`scoreParts` in `puzzle.js`, `calcHtml` in `app.js`): shown on the result sheet and under a tapped leaderboard row (not All-time). Speed bonus is derived from the stored score so lines always add up; `scripts/verify-score.js` checks that.
 - **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar. `load()` shows it
   only for a list not yet seen and only if the fetch takes longer than 150 ms, and a token guards against stale

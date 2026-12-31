@@ -4,7 +4,7 @@ import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './sea
 import { nextHint, applyHint, unitCells } from './hints.js';
 import { createBackend, ls } from './backend.js';
 import { $, app, esc, ico, I, $$, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, calm, banners, bindBanners } from './ui.js';
-import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champions } from './champs.js';
+import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champBanners, bindChampions } from './champs.js';
 import { periodOf, seasonBadges, extraLife } from './periods.js';
 import { isMissing, addResults } from './compare.js';
 import { compare, mePage, linkGoogle, levelOf, unlocked, forgetEntries, seasonRecap, lifeBanner, SEASON_SLIDE } from './stats.js';
@@ -262,14 +262,14 @@ function home() {
         <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span>
           <button type="button" class="chip chip-ic" id="theme" aria-label="${darkNow() ? 'Switch to light theme' : 'Switch to dark theme'}" title="${darkNow() ? 'Light theme' : 'Dark theme'}">${ico(darkNow() ? I.sun : I.moon)}</button></div></div>
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Puzzle ${lv} of 365</small><h1>Hi, @${esc(S.me.username)}</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
-      ${banners([lifeBanner(myRows(), t, KIT.life), mysteryBanner()].filter(Boolean))}<div class="cards">${levelCard}${timeCard}</div><div id="champs"></div>
+      <div id="news">${banners(champBanners(t, rankMin(), RANK_GAMES), [lifeBanner(myRows(), t, KIT.life), mysteryBanner()].filter(Boolean))}</div><div class="cards">${levelCard}${timeCard}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${days.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i><em class="l ${anyLevel(d, H) ? 'on' : ''}"></em><em class="t ${H[d]?.time ? 'on' : ''}"></em></i></div>`).join('')}</div>
       <p class="next">Next puzzle in <b id="cd">${untilMidnight()}</b></p>
       <footer class="more">${launched() ? `<a href="${mysteryUrl()}">Play Petdoku Mystery</a><br>` : ''}Like Petdoku? <a href="https://navs-app-studio.web.app/" target="_blank" rel="noopener">More apps from the developer</a></footer>`,
     bind(el) {
       bindHeart(el); bindBanners(el);
-      champions($('#champs', el), { be: S.be, today: t, me: S.me.uid, id: 'pet', games: RANK_GAMES, min: rankMin(), recap: (p) => seasonRecap(myRows(), p, KIT) });
+      bindChampions(el, { be: S.be, today: t, me: S.me.uid, id: 'pet', games: RANK_GAMES, recap: (p) => seasonRecap(myRows(), p, KIT) });
       $('#theme', el).addEventListener('click', (e) => toggleTheme(e.currentTarget));
       el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys
         const sh = e.target.closest?.('[data-share-mode]');

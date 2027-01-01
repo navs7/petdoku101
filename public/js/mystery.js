@@ -425,7 +425,7 @@ function act(a) {
   if (a === 'again') return startGame(G.date, G.lv);
   if (a === 'pause') return setPaused(!G.paused);
   if (a === 'resume') return setPaused(false);
-  if (a === 'help') { setPaused(true); return howTo(); }
+  if (a === 'help') { if ($('.caught')) return; setPaused(true); return howTo(); }
   if (G.paused || G.done) return;
   if (a === 'cross') { G.xm = !G.xm; G.lt = null; paint(); }
   else if (a === 'undo') { const u = G.undo.pop(); if (!u) return toast('Nothing to undo'); Object.assign(G, JSON.parse(u)); G.lt = null; paint(); persist(); }
@@ -510,18 +510,25 @@ async function submit() {
     return notQuite(again, saved);
   }
   tick(); G.done = true; clearInterval(timer); G.sel = -1; paint(); buzz([20, 40, 20]);
-  $('#bd').insertAdjacentHTML('afterend', '<div class="solved-tag" role="status">Case closed!</div>'); celebrate();
+  caught(p);
   localStorage.removeItem(gameKey(date, lv));
   const ms = Math.round(G.ms), r = M.scoreMystery(lv, { ms, mistakes: G.mistakes, hints: G.hints });
   const rec = { ...r, ms, mistakes: G.mistakes, hints: G.hints, level: G.level, practice: G.practice }, solved = G, t0 = performance.now();
   const had = new Set(earned().map((b) => b[1]));
   saveRec(date, lv, rec);
-  if (!rec.practice) {
-    const sending = send(date, lv, rec).catch((e) => toast(e.message === 'already' ? 'Already ranked for this case. Your first result counts.' : 'Not sent yet. Open the game online today to rank it.', 5000));
-    await Promise.race([sending, new Promise((ok) => setTimeout(ok, 5000))]);
-  }
-  const fresh = earned().filter((b) => !had.has(b[1]));
-  setTimeout(() => { if (G !== solved && inGame()) return; $('.solved-tag')?.remove(); resultSheet(date, lv, recOf(date, lv) || rec, false, p, fresh); }, Math.max(0, 1600 - (performance.now() - t0)));
+  // The result sheet does not wait for the server: a slow network would leave the board standing still.
+  const sending = rec.practice ? null : send(date, lv, rec).catch((e) => toast(e.message === 'already' ? 'Already ranked for this case. Your first result counts.' : 'Not sent yet. Open the game online today to rank it.', 5000))
+    .then(() => earned().filter((b) => !had.has(b[1])));
+  setTimeout(() => { if (G !== solved && inGame()) return; resultSheet(date, lv, rec, false, p, sending); }, CAUGHT_MS - (performance.now() - t0));
+}
+// The solve animation: the pets hop, the lights go down, the magnifying glass finds the thief, the stamp lands. Nothing repaints the board any more.
+const CAUGHT_MS = 2500; // then the result sheet opens
+function caught(p) {
+  const n = p.n, at = p.sol[M.thiefOf(p)], r = (at / n) | 0, c = at % n, low = r >= n / 2, right = c >= n / 2, bd = $('#bd');
+  p.sol.forEach((i) => { const el = bd.querySelector(`[data-i="${i}"]`); el.classList.add('joy'); el.style.setProperty('--d', (((i / n) | 0) / n * .4).toFixed(2) + 's'); });
+  const turn = right ? (low ? 180 : 90) : low ? -90 : 0; // the handle points to the middle, so it is not cut off
+  bd.insertAdjacentHTML('beforeend', `<div class="caught" style="--x:${(c + .5) / n * 100}%;--y:${(r + .5) / n * 100}%;--r:${Math.round(bd.clientWidth / n * .78)}px;--t:${turn}deg"><i></i><b></b><p class="${low ? 'up' : ''}" role="status">Case closed!</p></div>`);
+  setTimeout(() => { if ($('.caught')) celebrate(); }, 1350); // as the stamp lands, unless the player has left
 }
 
 // Every pet wobbles, not only the wrong ones: which pet is wrong is never given away for free.
@@ -556,23 +563,32 @@ function reveal() {
 
 // ---------------- result + share ----------------
 const STARS = ['', '1 star: 3 or more wrong answers or hints', '2 stars: 1 or 2 wrong answers or hints', '3 stars: no wrong answers and no hints'];
-async function resultSheet(date, lv, d, fromHome, p, fresh = []) {
-  const ranked = !d.practice;
-  const s = sheet(`<div class="win"><div id="tf">${pet(S.me.avatar || 0, 'win-cat')}</div><h2>${fromHome ? 'Already solved' : 'Case closed!'}</h2>
+// sending: after a solve, a promise for the badges it unlocked, settled once the result was sent (or could not be).
+async function resultSheet(date, lv, d, fromHome, p, sending) {
+  const ranked = !d.practice; let closed = false;
+  const html = () => `<div class="win"><div id="tf">${pet(S.me.avatar || 0, 'win-cat')}</div><h2>${fromHome ? 'Already solved' : 'Case closed!'}</h2>
       <div class="stars">${[1, 2, 3].map((n) => ico(I.star, `class="${n <= d.stars ? 'on' : ''}" style="animation-delay:${n * 120}ms"`)).join('')}</div><p class="starnote">${STARS[d.stars]}</p>
       <p class="sub">${lvName(lv)} · Case ${d.level} · ${fmtDate(date)}${ranked ? '' : ' · practice'}</p>
       <div class="facts"><div><b>${d.score}</b><span>points</span></div><div><b>${fmtTime(d.ms)}</b><span>solve time</span></div><div><b>${d.mistakes}</b><span>${d.mistakes === 1 ? 'wrong answer' : 'wrong answers'}</span></div></div>
-      ${calcHtml(lv, d)}<p class="sub" id="rk">${ranked ? 'Checking your rank…' : ''}</p>${unlocked(fresh)}
-      <div class="acts"><button class="btn" data-share>${SHARE_ICO}Share result</button>${ranked ? '<button class="btn ghost" data-lb>See leaderboard</button>' : ''}<button class="btn ghost" data-close data-home>Done</button></div></div>`, () => { if (G?.done) go(S.tab); });
+      ${calcHtml(lv, d)}<p class="sub" id="rk">${ranked ? 'Checking your rank…' : ''}</p><div id="fresh"></div>
+      <div class="acts"><button class="btn" data-share>${SHARE_ICO}Share result</button>${ranked ? '<button class="btn ghost" data-lb>See leaderboard</button>' : ''}<button class="btn ghost" data-close data-home>Done</button></div></div>`;
+  const s = sheet(html(), () => { closed = true; if (G?.done || sending) go(S.tab); });
   s.addEventListener('click', (e) => {
     if (e.target.closest('[data-share]')) shareSheet(shareText(date, lv, d));
     if (e.target.closest('[data-lb]')) { S.rank = { tab: lv, date }; S.tab = 'ranks'; s.remove(); go('ranks'); }
   });
-  (p ? Promise.resolve(p) : boardOf(date, lv)).then((q) => { const t = M.thiefOf(q); $('#tf', s).innerHTML = `${pet(q.pets[t], 'win-cat')}<p class="thief">${M.petName(q, t)} took the treats!</p>`; }).catch(() => {});
+  const showThief = () => (p ? Promise.resolve(p) : boardOf(date, lv)).then((q) => { const t = M.thiefOf(q); $('#tf', s).innerHTML = `${pet(q.pets[t], 'win-cat')}<p class="thief">${M.petName(q, t)} took the treats!</p>`; }).catch(() => {});
+  showThief();
   if (!ranked) return;
+  if (sending) {
+    const fresh = await sending, now = recOf(date, lv);
+    if (closed) { S.drawn = ''; return; } // closed early: the page was drawn without this result, so untilMidnight redraws it
+    if (now.sortKey !== d.sortKey) { d = now; $('.win', s).outerHTML = html(); showThief(); } // solved on another device first
+    $('#fresh', s).innerHTML = unlocked(fresh);
+  }
   try {
     const list = await S.be.board(`${date}_${lv}`), i = list.findIndex((u) => u.uid === S.me.uid), el = $('#rk', s);
-    if (i >= 0) { el.className = 'rankbox' + (i < 3 ? ' top' : ''); el.innerHTML = `<i>${['🥇', '🥈', '🥉'][i] || '🏅'}</i><span>You are <b>#${i + 1}</b> of ${list.length}${date === S.today ? ' today' : ''}</span>`; } else el.textContent = 'Your result is saved.';
+    if (i >= 0) { el.className = 'rankbox' + (i < 3 ? ' top' : ''); el.innerHTML = `<i>${['🥇', '🥈', '🥉'][i] || '🏅'}</i><span>You are <b>#${i + 1}</b> of ${list.length}${date === S.today ? ' today' : ''}</span>`; } else el.textContent = recOf(date, lv)?.sent ? 'Your result is saved.' : 'Your result is not sent yet.';
   } catch { $('#rk', s).textContent = ''; }
 }
 // Never names the thief: friends play the same case.

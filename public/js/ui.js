@@ -102,8 +102,8 @@ export function sheet(html, onClose) {
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Banners at the top of Home: one row to swipe. With podiums (`tall`) every slide is as tall as a podium and the `slim` banners share
 // the last one; without, the row is slim with one banner a slide. So its height never changes while it slides.
-// With two or more slides there is a dot for each, and the row slides by itself: the active dot fills up in 2 seconds (a CSS animation)
-// and its end brings the next slide. A touch empties the dot; a mouse over the row, keyboard focus or an open sheet holds it (app.css);
+// With two or more slides there is a dot for each, and the row slides by itself: the active dot fills up in 4 seconds (a CSS animation)
+// and its end brings the next slide; after the last comes the first. A touch empties the dot; a mouse over the row, keyboard focus or an open sheet holds it (app.css);
 // choosing a level on a podium stops it until Home opens again. No animation under prefers-reduced-motion, so no sliding.
 const dots = (n) => [...Array(n)].map((_, i) => `<button type="button" aria-label="Show banner ${i + 1}" aria-pressed="${!i}"></button>`).join('');
 export function banners(tall, slim) {
@@ -112,22 +112,45 @@ export function banners(tall, slim) {
 }
 export function bindBanners(el) {
   const row = $('.caro', el); if (!row) return;
-  const box = $('.cdots', el), last = () => box.children.length - 1, width = () => row.scrollWidth - row.clientWidth;
-  const at = () => (width() ? Math.round(row.scrollLeft / width() * last()) : 0);
-  const go = (i) => row.scrollTo({ left: width() * i / last(), behavior: calm() ? 'auto' : 'smooth' });
-  row.addEventListener('scroll', () => { const now = at(); [...box.children].forEach((d, i) => d.setAttribute('aria-pressed', i === now)); }, { passive: true });
-  box.addEventListener('click', (e) => { const i = [...box.children].indexOf(e.target); if (i >= 0) go(i); });
-  box.addEventListener('animationend', () => go(at() < last() ? at() + 1 : 0));
-  row.addEventListener('touchstart', () => box.classList.add('hold'), { passive: true });
-  for (const end of ['touchend', 'touchcancel']) row.addEventListener(end, () => box.classList.remove('hold'));
-  row.addEventListener('click', (e) => { if (e.target.closest('.filt')) box.classList.add('still'); });
+  const box = $('.cdots', el), count = () => row.children.length, wrap = (x) => ((x % count()) + count()) % count();
+  let p = 0, run = 0, drag = null, moved = false; // p: the slide in view, a fraction while moving. It may run past either end: the row is a circle
+  const place = () => [...row.children].forEach((s, k) => { let d = wrap(k - p); if (d > count() / 2) d -= count(); s.style.transform = d ? `translateX(calc(${d} * (100% + 16px)))` : ''; });
+  const go = (to) => {
+    const from = p, t0 = performance.now(), ms = calm() ? 0 : 380;
+    [...row.children].forEach((s, k) => { s.inert = k !== wrap(to); });
+    [...box.children].forEach((d, k) => d.setAttribute('aria-pressed', k === wrap(to)));
+    cancelAnimationFrame(run);
+    const frame = (t) => { const x = ms ? Math.min(1, Math.max(0, t - t0) / ms) : 1; p = x < 1 ? from + (to - from) * (1 - (1 - x) ** 3) : wrap(to); place(); if (x < 1) run = requestAnimationFrame(frame); };
+    frame(t0);
+  };
+  box.addEventListener('click', (e) => { const i = [...box.children].indexOf(e.target); if (i < 0) return; let d = wrap(i - Math.round(p)); if (d > count() / 2) d -= count(); go(Math.round(p) + d); });
+  box.addEventListener('animationend', () => go(Math.round(p) + 1));
+  row.addEventListener('pointerdown', (e) => { if (!e.isPrimary || e.button) return; moved = false; cancelAnimationFrame(run); drag = { x: e.clientX, y: e.clientY, at: e.timeStamp, p }; box.classList.add('hold'); });
+  row.addEventListener('pointermove', (e) => {
+    if (!drag || !e.isPrimary || count() < 2) return;
+    const dx = e.clientX - drag.x;
+    if (!moved) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - drag.y)) return; moved = true; row.setPointerCapture(e.pointerId); }
+    p = drag.p - dx / (row.firstElementChild.offsetWidth + 16); place();
+  });
+  const drop = (e) => {
+    if (!drag || !e.isPrimary) return;
+    const dx = e.clientX - drag.x, far = moved && e.type === 'pointerup' && Math.abs(dx) > (e.timeStamp - drag.at < 300 ? 24 : row.clientWidth * .25);
+    go(!far ? Math.round(drag.p) : dx < 0 ? Math.floor(drag.p) + 1 : Math.ceil(drag.p) - 1);
+    drag = null; box.classList.remove('hold'); setTimeout(() => { moved = false; });
+  };
+  for (const end of ['pointerup', 'pointercancel']) row.addEventListener(end, drop);
+  row.addEventListener('pointerleave', (e) => { if (!moved) drop(e); });
+  row.addEventListener('dragstart', (e) => e.preventDefault()); // a link must not be dragged out of the page
+  row.addEventListener('click', (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); } else if (e.target.closest('.filt')) box.classList.add('still'); }, true);
+  row.addEventListener('dropped', () => { p = 0; if (count()) go(0); });
+  go(0);
 }
 // Takes a podium without results out. When it was the last one, the row becomes slim.
 export function dropBanner(b) {
   const row = b.parentElement, news = $('.newsb', row);
   b.remove();
   if (!$('.champb', row)) { row.classList.remove('tall'); news?.replaceWith(...[...news.children].slice(1)); }
-  row.scrollLeft = 0; row.nextElementSibling.innerHTML = dots(row.children.length);
+  row.nextElementSibling.innerHTML = dots(row.children.length); row.dispatchEvent(new Event('dropped'));
 }
 
 // Petdoku Mystery opens at this moment. Before it, Petdoku's banner says "coming soon" and /mystery sends visitors back.

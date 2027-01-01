@@ -53,12 +53,13 @@ export const step = (p, dir) => (dir < 0 ? before(p) : after(p)).from;
 // ---- Home ----
 // One banner with a podium for each year, season and month that ended in the last three days.
 // `games` are the game's [key, name] pairs, `min` is its first day with results.
+const LOADING = '<p class="podload"><i></i>Loading winners…</p>';
 export const champBanners = (today, min, games) => justEnded(today).filter((p) => p.to >= min).map((p) => {
   const title = `${p.theme ? p.theme.name : p.name.replace(/ \d+$/, '')} champions`;
   return `<section class="champb ${p.kind}" data-champ="${p.kind}" ${p.theme ? `style="--sc:${p.theme.colour}"` : ''} aria-label="${title}">
     <h2>${title}</h2><p>${p.theme ? `Season ${p.n}, ${p.dates}` : `Most points in the ${p.kind}`}</p>
     <div class="filt" role="group" aria-label="Winners in"><span aria-hidden="true">Winners in</span>${games.map(([k, l]) => `<button type="button" data-ch="${k}">${l}</button>`).join('')}</div>
-    <div class="podium" aria-live="polite"></div></section>`;
+    <div class="podium" aria-live="polite">${LOADING}</div></section>`;
 });
 // Fills the podiums. `id` names the game in storage. recap(p): opens the player's own recap of season p, or null when there is none.
 export function bindChampions(el, { be, today, me, id, games, recap }) {
@@ -75,7 +76,7 @@ export function bindChampions(el, { be, today, me, id, games, recap }) {
     const draw = async (k) => {
       shown = k;
       $$('[data-ch]', box).forEach((b) => b.setAttribute('aria-pressed', b.dataset.ch === k));
-      if (!tops[p.kind]?.[k]) pod.innerHTML = '';
+      if (!tops[p.kind]?.[k]) pod.innerHTML = LOADING;
       const list = await get(p, k).catch((e) => { console.warn('Champions not loaded', e); return null; });
       if (shown !== k) return;
       pod.innerHTML = !list ? '<p>Could not load the champions.</p>' : !list.length ? '<p>No one finished this one.</p>'

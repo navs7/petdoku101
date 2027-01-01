@@ -397,16 +397,16 @@ p { margin: 0; text-wrap: pretty; }
 @media (prefers-reduced-motion: reduce) { .mb .cat, .heart svg { animation: none !important; } }
 
 /* the banners on Home: one row to swipe. .tall: with podiums, all slides are podium height and the slim banners share one (.newsb). The row reaches the screen's edges, so nothing is cut off mid-swipe */
-.caro { display: flex; gap: 12px; margin: -4px -16px 0; padding: 4px 16px 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } /* no overscroll-behavior: with it, a right swipe on the first banner leaves the page in Chrome */
-.caro::-webkit-scrollbar, .caro:empty { display: none; }
-.caro > * { flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: center; scroll-snap-stop: always; } .caro :is(.lifeb, .mb) { min-height: 74px; }
+.caro { display: grid; grid-template-columns: minmax(0, 1fr); margin: -4px -16px 0; padding: 4px 16px 14px; overflow: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.caro:empty { display: none; }
+.caro > * { grid-area: 1 / 1; min-width: 0; margin: 0; will-change: transform; } .caro :is(.lifeb, .mb) { min-height: 74px; } /* stacked; bindBanners moves them side by side */
 .caro.tall > * { min-height: 242px; border-radius: 22px; }
 .newsb { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 12px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); } .newsb h2 { padding-left: 4px; font-size: 1.2rem; line-height: 1.2; font-weight: 800; }
 /* The dots; the active one is the timer (bindBanners in ui.js). */
 .cdots { display: flex; justify-content: center; margin: -8px 0 4px; } .cdots:not(:has(button + button)) { display: none; }
 .cdots button { position: relative; padding: 9px 5px; }
 .cdots button::before { content: ''; display: block; width: 8px; height: 8px; border-radius: 99px; background: var(--ink2); opacity: .4; transition: width .2s var(--ease); } .cdots [aria-pressed="true"]::before { width: 28px; }
-.cdots [aria-pressed="true"]::after { content: ''; position: absolute; left: 5px; top: 9px; width: 28px; height: 8px; border-radius: 99px; background: var(--accent); transform-origin: left; animation: dotfill 2s linear both; }
+.cdots [aria-pressed="true"]::after { content: ''; position: absolute; left: 5px; top: 9px; width: 28px; height: 8px; border-radius: 99px; background: var(--accent); transform-origin: left; animation: dotfill 4s linear both; }
 .cdots.still button::after { animation: none; }
 .cdots.hold button::after { animation: none; transform: scaleX(0); }
 #news:has(:focus-visible) .cdots button::after, html:has(.scrim) .cdots button::after { animation-play-state: paused; }
@@ -426,13 +426,15 @@ p { margin: 0; text-wrap: pretty; }
 /* ---------- Home: champions of the year, season or month that just ended. --sc: the season's colour, gold brown for a year ---------- */
 .champb { position: relative; display: flex; flex-direction: column; padding: 14px 14px 0; overflow: hidden; background: var(--sc, var(--card)); }
 .champb h2 { font-size: 1.2rem; line-height: 1.2; font-weight: 800; } .champb > p { color: var(--ink2); font-size: .84rem; }
-.champb .filt { flex: none; align-items: center; margin: 6px -2px 4px; } .champb .filt span { flex: none; margin-right: 2px; font-size: .76rem; } .champb .filt button { padding: 7px 8px; } @media (max-width: 379px) { .champb .filt span { display: none; } }
+.champb .filt { flex: none; overflow: visible; align-items: center; margin: 6px -2px 4px; } .champb .filt span { flex: none; margin-right: 2px; font-size: .76rem; } .champb .filt button { padding: 7px 8px; } @media (max-width: 379px) { .champb .filt span { display: none; } }
 .champb.year { --sc: #7F5200; } .caro > .champb.month { box-shadow: inset 0 0 0 1.5px var(--line); }
 :is(.champb:not(.month), #mystery .champb) { color: #fff; } :is(.champb:not(.month), #mystery .champb) :is(p, small) { color: #fff; }
 :is(.champb:not(.month), #mystery .champb) .filt button { color: #fff; box-shadow: 0 0 0 1.5px rgba(255,255,255,.5); } :is(.champb:not(.month), #mystery .champb) .filt button[aria-pressed="true"] { background: #fff; color: var(--sc); box-shadow: none; }
 .ownrecap { position: absolute; right: 6px; top: 26px; min-height: 34px; padding: 0 8px; font-weight: 700; font-size: .84rem; text-decoration: underline; text-underline-offset: 3px; }
 .podium { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; min-height: 136px; text-align: center; }
 .podium > p { grid-column: 1 / -1; align-self: center; font-size: .9rem; }
+.podload { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; } .podload i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; animation: turn .8s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } } @media (prefers-reduced-motion: reduce) { .podload i { animation: none; } }
 .pl .cat { display: block; width: 42px; margin: 0 auto 2px; } .pl.p1 .cat { width: 54px; }
 .pl b { display: block; font-size: .82rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pl b.me { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .pl small { display: block; font: 500 .76rem/1.3 var(--mono); color: var(--ink2); }

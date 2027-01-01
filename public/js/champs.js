@@ -52,13 +52,13 @@ export const step = (p, dir) => (dir < 0 ? before(p) : after(p)).from;
 
 // ---- Home ----
 // One banner with a podium for each year, season and month that ended in the last three days.
-// `games` are the game's [key, name] pairs, `min` is its first day with results.
+// The year has one podium, every game added up; the others have one per game. `games` are the game's [key, name] pairs, `min` is its first day with results.
 const LOADING = '<p class="podload"><i></i>Loading winners…</p>';
 export const champBanners = (today, min, games) => justEnded(today).filter((p) => p.to >= min).map((p) => {
   const title = `${p.theme ? p.theme.name : p.name.replace(/ \d+$/, '')} champions`;
   return `<section class="champb ${p.kind}" data-champ="${p.kind}" ${p.theme ? `style="--sc:${p.theme.colour}"` : ''} aria-label="${title}">
     <h2>${title}</h2><p>${p.theme ? `Season ${p.n}, ${p.dates}` : `Most points in the ${p.kind}`}</p>
-    <div class="filt" role="group" aria-label="Winners in"><span aria-hidden="true">Winners in</span>${games.map(([k, l]) => `<button type="button" data-ch="${k}">${l}</button>`).join('')}</div>
+    ${p.kind === 'year' ? '' : `<div class="filt" role="group" aria-label="Winners in"><span aria-hidden="true">Winners in</span>${games.map(([k, l]) => `<button type="button" data-ch="${k}">${l}</button>`).join('')}</div>`}
     <div class="podium" aria-live="polite">${LOADING}</div></section>`;
 });
 // Fills the podiums. `id` names the game in storage. recap(p): opens the player's own recap of season p, or null when there is none.
@@ -86,7 +86,7 @@ export function bindChampions(el, { be, today, me, id, games, recap }) {
     if (own) { $('h2', box).insertAdjacentHTML('beforebegin', '<button type="button" class="ownrecap">Your season</button>'); $('.ownrecap', box).addEventListener('click', own); }
     // Start with the first level someone finished; nothing to show, or no connection: no banner.
     try {
-      for (const [k] of games) if ((await get(p, k)).length) { if (!shown) draw(k); return; }
+      for (const [k] of p.kind === 'year' ? [['']] : games) if ((await get(p, k)).length) { if (!shown) draw(k); return; }
     } catch (e) { console.warn('Champions not loaded', e); }
     if (!shown) dropBanner(box);
   });

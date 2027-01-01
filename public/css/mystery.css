@@ -8,21 +8,24 @@
 }
 #mystery[data-theme="dark"] { --paper: #10172A; --paper2: #0B1120; --card: #1D2842; --ink: #EEF1F8; --ink2: #A9B4CC; --line: #35425F; --accent: #F0BE4A; --accent-d: #B0821E; --accent-ink: #231A05; --accent-soft: #463A1D; --sage: #6FBF8F; --sage-soft: #22423A; --berry: #EF6A7A; }
 
-/* home, top: the house at night, the same in light and dark */
+/* home, top: the night sky behind the house (.house is in app.css), the same in light and dark */
 .night { --card: #22304F; --ink: #F3F1E6; --ink2: #B4BFD8; --line: #3A4A6E; --accent-soft: #463A1D; position: relative; overflow: hidden; margin: calc(-16px - env(safe-area-inset-top)) -16px 18px; padding: calc(env(safe-area-inset-top) + 16px) 16px 0; color: var(--ink);
   background: radial-gradient(circle at 88% 134px, #F6E3A8 0 17px, rgba(246,227,168,.22) 18px, transparent 44px), radial-gradient(1.5px 1.5px at 62% 76px, #fff, transparent), radial-gradient(1.5px 1.5px at 72% 150px, #fff, transparent), radial-gradient(1.5px 1.5px at 95% 190px, #fff, transparent), #131D36; }
 .night .hello { margin-bottom: 8px; } .night h1 { color: #F6CF6B; max-width: 9ch; font-size: 2.3rem; }
 .night .sub { margin: 0; max-width: 36ch; font-size: .95rem; }
 .glass { width: 30px; height: 30px; fill: rgba(191,221,235,.3); stroke: #F6CF6B; stroke-width: 6; stroke-linecap: round; }
-.house { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 52px 4px 0; padding: 12px 14px 14px; background: #2C3A5E; border-bottom: 6px solid #0A1020; }
-.house::before { content: ''; position: absolute; left: -10px; right: -10px; bottom: 100%; height: 34px; background: #0A1020; clip-path: polygon(9% 0, 76% 0, 76% 0, 91% 0, 100% 100%, 0 100%); }
-.house i { position: relative; aspect-ratio: 5 / 6; overflow: hidden; border: 3px solid #0A1020; border-radius: 4px 4px 0 0; background: #16213D; }
-.house .cat { position: absolute; left: 6%; bottom: -10%; width: 88%; height: auto; filter: brightness(0); opacity: .55; }
-.house em { position: absolute; inset: 0; background: #F6CF6B; opacity: 0; animation: lamp 10s calc(var(--k) * 2s) infinite both; }
-.house em .cat { filter: none; opacity: 1; }
+/* loading: a magnifying glass over dark pets. The pets inside it move the other way, so they stay in place */
+.seek { padding: 26px 6px 30px; text-align: center; color: var(--ink2); font-size: .9rem; }
+.skbox { position: relative; width: 260px; height: 84px; margin: 0 auto 20px; border-radius: 6px 6px 0 0; background: #2C3A5E; border-bottom: 6px solid #0A1020; }
+.skrow { position: absolute; left: 0; bottom: 4px; display: flex; width: 260px; }
+#mystery .skrow .cat { flex: none; width: 52px; height: 52px; animation: none; } .skbox > .skrow .cat { filter: brightness(0); opacity: .55; }
+.sklens { position: absolute; left: 0; top: 6px; width: 68px; height: 68px; border-radius: 50%; box-shadow: 0 0 0 5px #F6CF6B, 0 0 0 7px #0A1020; animation: seek 2.2s ease-in-out infinite alternate; }
+.sklens::after { content: ''; position: absolute; left: 63px; top: 58px; width: 9px; height: 30px; border-radius: 5px; background: #F6CF6B; box-shadow: 0 0 0 2px #0A1020; transform: rotate(-45deg); }
+.sklens i { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; background: #FFF6DC; } .sklens .skrow { bottom: 0; animation: seekback 2.2s ease-in-out infinite alternate; }
+@keyframes seek { to { transform: translateX(192px); } } @keyframes seekback { to { transform: translateX(-192px); } }
+@media (prefers-reduced-motion: reduce) { .sklens { animation: none; transform: translateX(96px); } .sklens .skrow { animation: none; transform: translateX(-96px); } }
 /* days with a podium: a lower house and no intro line, so that the first case stays in view */
 .night:has(+ #news .champb) { & .sub { display: none; } & .house { margin-top: 40px; padding-block: 6px; } & .house i { aspect-ratio: 5 / 3; } & .house .cat { bottom: -45%; } }
-@keyframes lamp { 0%, 24%, 100% { opacity: 0; } 3%, 20% { opacity: 1; } }
 
 /* home: one case folder per level, tabs staggered as in a filing cabinet. Folders are paper in both themes, so their ink is fixed. */
 .files { display: grid; gap: 14px; }
@@ -143,7 +146,7 @@
 .hpets { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .84rem; color: var(--ink2); }
 .hpets .cat { width: 26px; height: 26px; }
 .thief { font: 800 1.15rem var(--display); margin-bottom: 4px; }
-@media (prefers-reduced-motion: reduce) { .house em { animation: none; } .house i:nth-child(odd) em { opacity: 1; } .mc .cat, .scene.no, .nome .cat { animation: none !important; } .nopets { display: none; } .nome em { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mc .cat, .scene.no, .nome .cat { animation: none !important; } .nopets { display: none; } .nome em { animation: none; } }
 
 /* first visit: the story (mystery-intro.js). One timeline: every delay counts from the start, and the surge begins when the last
    animation ends, so none may repeat forever. --u is one hundredth of the stage's width. */

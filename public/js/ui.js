@@ -153,11 +153,8 @@ export function dropBanner(b) {
   row.nextElementSibling.innerHTML = dots(row.children.length); row.dispatchEvent(new Event('dropped'));
 }
 
-// Petdoku Mystery opens at this moment. Before it, Petdoku's banner says "coming soon" and /mystery sends visitors back.
-// Local and preview-channel pages are always open; there, ?launch=soon or ?launch=live picks the banner.
-const MYSTERY_LAUNCH = Date.parse('2027-01-01T06:00:00+05:30');
+// Local and preview-channel pages.
 export const TEST_HOST = /^(localhost|127\.0\.0\.1)$|--/.test(location.hostname);
-export const launched = () => { const v = TEST_HOST && new URLSearchParams(location.search).get('launch'); return v ? v === 'live' : Date.now() >= MYSTERY_LAUNCH; };
 
 // Theme: 'light' or 'dark' once the player has chosen one (purr:theme); until then the phone's own setting decides.
 export const darkNow = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
@@ -166,7 +163,15 @@ export function applyTheme(t) {
   if (t) root.dataset.theme = t; else delete root.dataset.theme;
   if (meta) meta.content = getComputedStyle(root).getPropertyValue('--paper').trim();
 }
-export const runner = (label = 'Fetching scores…') => `<div class="runner" role="status"><div class="lane" aria-hidden="true">${[0, 3, 2, 5].map((p, k) => `<span style="--k:${k}">${pet(p)}</span>`).join('')}</div><div class="bar" aria-hidden="true"><i></i></div><p>${label}</p></div>`;
+// Petdoku: hopping pets. Mystery: a magnifying glass that searches the dark for them.
+export const runner = (label = 'Fetching scores…') => {
+  const row = [0, 3, 2, 5].map((p, k) => `<span style="--k:${k}">${pet(p)}</span>`).join(''), dark = `<span class="skrow">${[1, 3, 0, 5, 7].map((p) => pet(p)).join('')}</span>`;
+  return document.documentElement.id === 'mystery'
+    ? `<div class="seek" role="status"><div class="skbox" aria-hidden="true">${dark}<b class="sklens"><i>${dark}</i></b></div><p>${label}</p></div>`
+    : `<div class="runner" role="status"><div class="lane" aria-hidden="true">${row}</div><div class="bar" aria-hidden="true"><i></i></div><p>${label}</p></div>`;
+};
+// The house at night: a lamp goes on in one window after another and shows who is there. me: the pet that stays out.
+export const house = (me) => `<div class="house" aria-hidden="true">${ANIMALS.map((_, i) => i).filter((i) => i !== me).slice(0, 5).map((i, k) => `<i style="--k:${[0, 3, 1, 4, 2][k]}">${pet(i)}<em>${pet(i)}</em></i>`).join('')}</div>`;
 // Copies text to the clipboard. Falls back to a hidden textarea where the async clipboard API is
 // missing or refused (older browsers, some in-app browsers). Returns whether it worked.
 export async function copyText(text) {

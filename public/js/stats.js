@@ -2,7 +2,7 @@
 // Each game passes in its own badges, ranks, wording and results.
 import { dateKey, parseKey, addDays, fmtTime } from './puzzle.js';
 import { ANIMALS, pet } from './pets.js';
-import { ls } from './backend.js';
+import { ls, liveStreak } from './backend.js';
 import { $, $$, esc, ico, I, fmtDate, toast, sheet, shareSheet, runner, NO_PLAYER, IN_APP } from './ui.js';
 import { DAYS, GOALS, THEMES, periodOf, seasonOn, seasonDay, seasonTally, recapSeason, extraLife, lifeProgress } from './periods.js';
 import { GAMES, h2h, dir, rel } from './compare.js';
@@ -109,7 +109,7 @@ export function mePage(S, { badges, seenKey, ranks, rows, played, mark, kit, pet
   return {
     html: `<div class="hero"><div class="ring" style="--p:${pct}"><div class="in">${pet(u.avatar || 0)}</div><em>Lv ${lv}</em></div>
         <div><h1>@${esc(u.username)}</h1><p class="rank">Level ${lv} · ${ranks[Math.min(lv - 1, ranks.length - 1)]}</p><p class="sub">${xp.toLocaleString()} / ${(400 * lv * lv).toLocaleString()} points to level ${lv + 1}</p></div></div>
-      <div class="flame"><div class="fl"><i>🔥</i><div><b>${u.streak || 0}</b><span>day streak</span></div><div class="bs"><b>${u.bestStreak || 0}</b><span>best</span></div></div>
+      <div class="flame"><div class="fl"><i>🔥</i><div><b>${liveStreak(u)}</b><span>day streak</span></div><div class="bs"><b>${u.bestStreak || 0}</b><span>best</span></div></div>
         <div class="wk">${week.map((k) => { const n = played(k); return `<div class="${n ? 'on' : ''} ${k === S.today ? 'td' : ''}"><i>${n ? mark : ''}</i><span>${parseKey(k).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></div>`; }).join('')}</div></div>
       ${seasonCard(rows, S.today, kit)}
       <div class="opt msec">${head(`Badges · ${got.length} of ${badges.length}`, 'badges')}<div class="bdgs">${row.map(badge).join('')}</div></div>
@@ -175,7 +175,7 @@ export async function compare(S, f, { games = GAMES, clean = 'Games without a wr
     [clean, r.a.clean, r.b.clean, 1, (v) => Math.round(v) + '%'],
     ['Hints per game', r.a.hints, r.b.hints, -1, (v) => v.toFixed(1)],
     ['Games played', r.a.games, r.b.games, 1, String],
-    ['Day streak', me.streak || 0, f.streak, 1, String],
+    ['Day streak', liveStreak(me), f.streak, 1, String],
     ['Best streak', me.bestStreak || 0, f.bestStreak, 1, String],
     ['Level', levelOf(me.totalPoints), levelOf(f.totalPoints), 1, String],
   ];

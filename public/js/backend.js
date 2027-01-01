@@ -1,5 +1,6 @@
 // One interface, two implementations: Firebase (Auth + Firestore) or a local-only demo store.
 import { firebaseConfig, isConfigured, appCheck } from './firebase-config.js';
+import { dateKey, addDays } from './puzzle.js';
 
 export const USERNAME_RE = /^[a-z0-9_]{3,16}$/;
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1';
@@ -16,7 +17,10 @@ export const PETDOKU = { days: 'days', results: 'entries', stats: null, maxWrong
 export const MYSTERY = { days: 'mysteryDays', results: 'solves', stats: 'mysteryStats', maxWrong: 200, demo: 'purr:myst:entries:' };
 const NO_STATS = { streak: 0, bestStreak: 0, totalPoints: 0, solved: 0, lastDate: null };
 
-function nextStats(profile, entry) {
+// A streak is stored with each result, so after a missed day the old number is still there. This is the one to show.
+export const liveStreak = (u, today = dateKey()) => (u.lastDate >= addDays(today, -1) ? u.streak : 0);
+
+export function nextStats(profile, entry) {
   const today = entry.date; // the puzzle's day, which can be before the day it is sent
   const totals = { totalPoints: (profile.totalPoints || 0) + entry.score, solved: (profile.solved || 0) + 1 };
   // a result sent late, after a newer day was recorded, must not move the streak backwards
@@ -44,7 +48,7 @@ export const cleanEntry = (e = {}, maxWrong = PETDOKU.maxWrong) => ({
 });
 export const cleanUser = (u = {}) => ({
   uid: id(u.uid), username: name(u.username), avatar: int(u.avatar, 0, 8),
-  streak: int(u.streak, 0, 1e5), bestStreak: int(u.bestStreak, 0, 1e5), totalPoints: int(u.totalPoints, 0, 1e9), solved: int(u.solved, 0, 1e6),
+  streak: int(liveStreak(u), 0, 1e5), bestStreak: int(u.bestStreak, 0, 1e5), totalPoints: int(u.totalPoints, 0, 1e9), solved: int(u.solved, 0, 1e6),
 });
 
 // Leaderboard rows for a stretch of days: each player with their points and games in it.
@@ -96,8 +100,6 @@ function localBackend(game) {
         return { ...cleanUser(withStats(u)), points: got.reduce((s, e) => s + e.score, 0), games: got.length };
       })));
     },
-    async hearts() { return ls.get('purr:hearts', 0); },
-    async addHearts(n) { ls.set('purr:hearts', ls.get('purr:hearts', 0) + n); },
     async signOut() { ls.set('purr:me', null); me = null; },
   };
 }
@@ -235,9 +237,6 @@ async function firebaseBackend(game) {
         return { ...u, points: int(points, 0, 1e9), games };
       })));
     },
-    // The shared heart counter of the "coming soon" banner. The rules accept 1 to 500 hearts a write.
-    async hearts() { return int((await F.getDoc(F.doc(db, 'counters', 'mysteryHearts'))).data()?.count, 0, 1e12); },
-    async addHearts(n) { await F.setDoc(F.doc(db, 'counters', 'mysteryHearts'), { count: F.increment(n) }, { merge: true }); },
     async signOut() { await A.signOut(auth); },
     // Google sign-up: link keeps the uid (and so the profile); signIn returns to an existing player on a fresh browser.
     linked() { return auth.currentUser?.providerData.find((p) => p.providerId === 'google.com')?.email || null; },
@@ -272,8 +271,9 @@ async function firebaseBackend(game) {
   };
 }
 
+// Throws when the Firebase library cannot be loaded: falling back to the demo would sign players up on this device only.
 export async function createBackend(game = PETDOKU) {
-  if (!isConfigured || new URLSearchParams(location.search).has('demo')) return localBackend(game); // ?demo forces offline mode
-  try { return await firebaseBackend(game); } catch (e) { console.warn('Firebase unavailable, using local demo', e); return localBackend(game); }
+  const demo = !isConfigured || new URLSearchParams(location.search).has('demo'); // ?demo forces offline mode
+  return demo ? localBackend(game) : firebaseBackend(game);
 }
 export { ls };

@@ -1,10 +1,10 @@
 // Petdoku Mystery, the page at /mystery: screens, board, hints, results, leaderboard.
 // The rules, clue wording and deduction engine are in mystery-rules.js; the drawings in mystery-art.js.
 import { levelFor, dateKey, parseKey, addDays, fmtTime } from './puzzle.js';
-import { pet, mountSprite, ANIMALS } from './pets.js';
+import { pet, mountSprite } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
-import { createBackend, MYSTERY, ls } from './backend.js';
-import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, TEST_HOST, banners, bindBanners } from './ui.js';
+import { createBackend, MYSTERY, ls, liveStreak } from './backend.js';
+import { $, $$, app, esc, ico, I, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, house, TEST_HOST, banners, bindBanners } from './ui.js';
 import { compare, mePage, linkGoogle, unlocked, levelOf, forgetEntries, seasonRecap, lifeBanner, SEASON_SLIDE } from './stats.js';
 import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champBanners, bindChampions } from './champs.js';
 import { periodOf, seasonBadges, extraLife } from './periods.js';
@@ -44,13 +44,13 @@ async function boardOf(date, lv) {
 // ---------------- results ----------------
 const inFlight = new Set();
 async function send(date, lv, rec) {
-  const id = `${date}_${lv}`, mark = () => { const r = recOf(date, lv); if (r) saveRec(date, lv, { ...r, sent: true }); };
+  const id = `${date}_${lv}`;
   const { level, score, sortKey, ms, mistakes, hints, stars } = rec;
   inFlight.add(id);
   try { S.me = await S.be.submit(id, { date, level, diff: lv, score, sortKey, ms, mistakes, hints, stars, avatar: S.me.avatar || 0, at: Date.now() }); }
-  catch (e) { if (e.message === 'already') mark(); throw e; }
+  catch (e) { if (e.message === 'already') await fetchResults(date); throw e; } // solved on another device first: that result counts
   finally { inFlight.delete(id); }
-  mark();
+  const r = recOf(date, lv); if (r) saveRec(date, lv, { ...r, sent: true });
   forgetTotals(); forgetEntries();
 }
 // Ranked results that never reached the server are sent again; the rules accept about a day either side.
@@ -69,10 +69,10 @@ function resend() {
 }
 // This browser holds fewer ranked results than the server counted (new device, cleared data, played elsewhere): fetch
 // them all, so the Me page is right and a solved board is not offered again.
-async function restore() {
-  if (!isMissing(hist(), S.me.solved)) return;
+const restore = async () => { if (isMissing(hist(), S.me.solved)) await fetchResults(); };
+async function fetchResults(from) {
   try {
-    const got = await S.be.entriesOf(S.me.uid);
+    const got = await S.be.entriesOf(S.me.uid, from);
     ls.set(histKey(), M.mergeResults(hist(), got, levelFor)); // history read after the wait: another tab may have added a result
   } catch (e) { console.warn('Past results could not be loaded', e); }
 }
@@ -86,9 +86,8 @@ const PREVIEW = new URLSearchParams(location.search).get('season');
 const refreshSeason = () => applySeason(PREVIEW || seasonFor(S.today));
 async function boot() {
   mountSprite(); refreshSeason();
-  app.innerHTML = `<div class="loader">${pet(0)}</div>`;
-  S.be = await createBackend(MYSTERY);
-  try { S.me = await S.be.init(); } catch (e) {
+  app.innerHTML = `<div class="loader">${runner('Opening the case files…')}</div>`;
+  try { S.be = await createBackend(MYSTERY); S.me = await S.be.init(); } catch (e) {
     console.error(e);
     app.innerHTML = `<main class="screen onb"><div class="brand">${pet(0)}Petdoku Mystery</div><h1>Can’t connect yet</h1>
       <p class="lede">We couldn’t reach the game server. Check your connection and retry.</p><button class="btn block" onclick="location.reload()">Retry</button></main>`;
@@ -115,12 +114,13 @@ async function boot() {
 }
 function untilMidnight() {
   const n = new Date(), s = Math.floor((new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n) / 1000), p = (x) => String(x).padStart(2, '0');
-  if (dateKey(n) !== S.today) { S.today = dateKey(n); refreshSeason(); if (!inGame() && !$('.scrim')) go(S.tab); }
+  if (dateKey(n) !== S.today) { S.today = dateKey(n); refreshSeason(); }
+  if (S.today !== S.drawn && !inGame() && !$('.scrim')) go(S.tab); // with a popup open: as soon as it closes
   return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
 }
 
 function go(tab) {
-  clearInterval(timer); G = null; loading++; S.tab = tab; S.today = dateKey();
+  clearInterval(timer); G = null; loading++; S.tab = tab; S.today = S.drawn = dateKey(); // drawn: the day on screen
   refreshSeason(); document.body.classList.remove('playing');
   $$('.burst').forEach((e) => e.remove());
   dropKind('game'); dropKind('hint');
@@ -153,17 +153,16 @@ const levelCard = (date) => (lv) => {
       <b class="fname">${name}</b><span class="ftext">${d ? `${'★'.repeat(d.stars)}${'☆'.repeat(3 - d.stars)} in ${fmtTime(d.ms)}` : text}</span>
       <span class="frow"><span class="fgo">${d ? 'See result' : stamp ? 'See solution' : word}</span>${d ? `<span class="fscore">${d.score} pts</span><span class="cshare" role="button" tabindex="0" data-share-lv="${lv}" aria-label="Share ${name} result">${SHARE_ICO}</span>` : ''}</span></span></button>`;
 };
-// The house at night: a lamp goes on in one window after another and shows who is there.
-const house = () => `<div class="house" aria-hidden="true">${ANIMALS.map((_, i) => i).filter((i) => i !== (S.me.avatar || 0)).slice(0, 5).map((i, k) => `<i style="--k:${[0, 3, 1, 4, 2][k]}">${pet(i)}<em>${pet(i)}</em></i>`).join('')}</div>`;
+
 function home() {
   const t = S.today, H = hist(), week = [...Array(7)].map((_, i) => addDays(t, i - 6));
   return {
     html: `<div class="night"><div class="top"><div class="brand">${GLASS}Petdoku Mystery</div>
-        <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span>
+        <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${liveStreak(S.me)}</span>
           <button type="button" class="chip chip-ic" id="theme" aria-label="${darkNow() ? 'Switch to light theme' : 'Switch to dark theme'}" title="${darkNow() ? 'Light theme' : 'Dark theme'}">${ico(darkNow() ? I.sun : I.moon)}</button></div></div>
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Case ${levelFor(t)} of 365</small><h1>Who took the treats?</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
       <p class="sub">Use the clues to place every pet. The thief was alone in a room with the owner of the treats.</p>
-      ${house()}</div>
+      ${house(S.me.avatar || 0)}</div>
       <div id="news">${banners(champBanners(t, LAUNCH, GAMES), [lifeBanner(rows(), t, KIT.life)].filter(Boolean))}</div><div class="files">${LEVELS.map(levelCard(t)).join('')}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${week.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i>${LEVELS.map((lv) => `<em class="l ${H[d]?.[lv] ? 'on' : ''}"></em>`).join('')}</i></div>`).join('')}</div>
@@ -315,7 +314,7 @@ function persist() {
 async function startGame(date, lv) {
   dropKind('game'); addLayer(quitGame, 'game');
   document.body.classList.add('playing');
-  app.innerHTML = `<div class="loader">${pet(S.me.avatar || 0)}</div>`;
+  app.innerHTML = `<div class="loader">${runner('Opening the case…')}</div>`;
   const token = ++loading;
   let p; try { p = await boardOf(date, lv); } catch (e) {
     console.warn(e); if (token !== loading) return;
@@ -459,7 +458,7 @@ function tap(i) {
 function hint() {
   const { p, pos } = G, bad = pos.findIndex((i, a) => i != null && i !== p.sol[a]);
   let msg, cells = [], cell = null, who = null, step = null, paid = false;
-  if (bad >= 0) { msg = `${M.petName(p, bad)} is in the wrong place.`; cell = pos[bad]; const key = `${bad}@${cell}`; paid = G.badPaid === key; G.badPaid = key; }
+  if (bad >= 0) { msg = `${M.petName(p, bad)} is in the wrong place.`; cell = pos[bad]; const key = `${bad}@${cell}`; paid = G.badPaid.split(' ').includes(key); if (!paid) G.badPaid += ' ' + key; }
   else {
     const st = M.newState(p); st.pos = [...pos]; st.out = G.out.map((l) => new Set(l));
     step = M.nextStep(p, st); if (!step) return toast('Every pet is in the right place. Submit!');
@@ -510,11 +509,11 @@ async function submit() {
   const had = new Set(earned().map((b) => b[1]));
   saveRec(date, lv, rec);
   if (!rec.practice) {
-    const sending = send(date, lv, rec).catch((e) => toast(e.message === 'already' ? 'Already ranked for this case' : 'Not sent yet. Open the game online today to rank it.', 5000));
+    const sending = send(date, lv, rec).catch((e) => toast(e.message === 'already' ? 'Already ranked for this case. Your first result counts.' : 'Not sent yet. Open the game online today to rank it.', 5000));
     await Promise.race([sending, new Promise((ok) => setTimeout(ok, 5000))]);
   }
   const fresh = earned().filter((b) => !had.has(b[1]));
-  setTimeout(() => { if (G !== solved && inGame()) return; $('.solved-tag')?.remove(); resultSheet(date, lv, rec, false, p, fresh); }, Math.max(0, 1600 - (performance.now() - t0)));
+  setTimeout(() => { if (G !== solved && inGame()) return; $('.solved-tag')?.remove(); resultSheet(date, lv, recOf(date, lv) || rec, false, p, fresh); }, Math.max(0, 1600 - (performance.now() - t0)));
 }
 
 // Every pet wobbles, not only the wrong ones: which pet is wrong is never given away for free.
@@ -596,13 +595,11 @@ const howTo = () => slides(HOW, 'purr:myst:seenHowTo');
 
 if (DEMO) window.__game = () => G; // for testing in demo mode only
 // The first visit starts with the story, while the page loads behind it. On test hosts ?intro shows it again.
-if (TEST_HOST || launched()) {
-  const ready = boot().catch((e) => console.error(e));
-  if (!ls.get('purr:myst:seenIntro') || (TEST_HOST && new URLSearchParams(location.search).has('intro'))) {
-    intro(ready).then(async () => {
-      ls.set('purr:myst:seenIntro', 1);
-      await ready; await new Promise((r) => setTimeout(r, 900)); // a look at the home screen before How to play opens
-      if (S.me && S.tab === 'home' && !inGame() && !$('.scrim')) firstHowTo();
-    });
-  }
-} else location.replace('/');
+const ready = boot().catch((e) => console.error(e));
+if (!ls.get('purr:myst:seenIntro') || (TEST_HOST && new URLSearchParams(location.search).has('intro'))) {
+  intro(ready).then(async () => {
+    ls.set('purr:myst:seenIntro', 1);
+    await ready; await new Promise((r) => setTimeout(r, 900)); // a look at the home screen before How to play opens
+    if (S.me && S.tab === 'home' && !inGame() && !$('.scrim')) firstHowTo();
+  });
+}

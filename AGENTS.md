@@ -122,11 +122,7 @@ results are rejected by the old rules.
 "Who took the treats?": place N pets, one per row and column, from one clue each. The treats' owner shared a room with exactly one
 other pet, the thief. The idea is common to clue-placement puzzles; art, names, wording and boards are our own and must stay so.
 
-- **Launch**: 1 January 2027, 6:00 IST (owner's decision), kept by `launched()` in `ui.js`, not by the deploy: before that moment `/mystery` sends
-  live visitors to Petdoku. Local and preview-channel pages (`TEST_HOST`) are always open; there `?launch=soon|live` picks Petdoku's banner.
-- **Banner on Petdoku's Home** (`mysteryBanner` in `app.js`): "coming soon" with a heart counter until the launch, then a link to the game in a
-  new tab, until 10 January 2027 (`MYSTERY_BANNER_END`, owner's decision). From the launch on, the footer of Home has a permanent link too. An open page switches by itself. Hearts are one document, `counters/mysteryHearts`: taps show at once and go out together every 2 s
-  (at most 500 a write, also in `firestore.rules`); the number is read once per page visit, not live. The rules have no time limit on purpose. Boards start on 25 Dec 2026
+- **Launched** on 1 January 2027, 6:00 IST. Petdoku's Home has a banner for it (`mysteryBanner` in `app.js`) until 10 January 2027 (`MYSTERY_BANNER_END`, owner's decision) and a permanent link in the footer. Boards start on 25 Dec 2026
   (`START`); days before today are practice. Leaderboards start at `LAUNCH`.
 - **Levels**: Easy 6×6, Moderate 7×7, Hard 9×9. Board = `mystery.json[level][levelFor(date) - 1]`. No generator ships, so a failed
   download shows a Retry screen.
@@ -158,7 +154,7 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 - **Me and Compare** use `stats.js`, as in Petdoku, with Mystery's own `badges`, `TITLES` and levels; both read `mysteryStats` and `solves`
   only (`entriesOf` and `profile` in `backend.js` follow the game). Badges count ranked results; keep their number a multiple of four (16 plus the 12 from `seasonBadges`).
 - **Restore** (`restore`, every start): when this browser holds fewer sent ranked results than `S.me.solved`, all are fetched with
-  `entriesOf` and the server's copy wins (`isMissing` in `compare.js`, `mergeResults` in `mystery-rules.js`, tested by `verify-mystery.js`). No Google flag is needed.
+  `entriesOf` and the server's copy wins; the same happens when a result is refused because another device sent one first (`isMissing` in `compare.js`, `mergeResults` in `mystery-rules.js`, tested by `verify-mystery.js`). No Google flag is needed.
 - Compare keeps results for 5 minutes; `send` in both games must call `forgetEntries`.
 - The `solves` collection-group queries need their rule in `firestore.rules` and their entries in `firestore.indexes.json`. The emulator
   does not enforce indexes, and `entriesOf` hides a missing (uid, date) index by reading everything: check with `firebase firestore:indexes`.
@@ -183,13 +179,13 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
   (`uid`, [`diff` or `mode`,] `date`, `score`) indexes in `firestore.indexes.json`: deploy those and wait until they are built **before** hosting.
   The emulator does not enforce indexes.
 - **Banners on Home** (`banners(tall, slim)`, `bindBanners` in `ui.js`, `.caro` in `app.css`): one row at the top of both Home screens. Podiums are tall (242 px), the others slim (74 px; owner's decision). On days with a
-  podium every slide is tall and the slim ones are stacked in a last slide, "What's new"; otherwise one slim banner a slide. The height must never change while it slides, or the Play buttons move under the finger.
+  podium every slide is tall and the slim ones are stacked in a last slide, "What's new"; otherwise one slim banner a slide. The Mystery banner has two looks: with podiums and no extra-life strip it is a tall slide of its own (`.caro.tall > .mb`), else slim. The height must never change while it slides, or the Play buttons move under the finger.
   It slides every 4 seconds and is a circle (owner's decisions): the slides are stacked in one grid cell and `bindBanners` moves them with `transform`, so there are no copies, also with two slides. Slides out of view are `inert`. The timer is the CSS animation that fills the active dot (`animationend`), so holding the animation holds the row; a touch starts it again, and
   choosing a level stops it until Home opens again. The row has `touch-action: pan-y`: without it a right swipe leaves the page in Chrome. Podiums show a spinner (`LOADING`) until their list arrives. Mystery's house is lower on days with a podium.
 - **Champions** (`champBanners`, `bindChampions` in `champs.js`): a banner for the year, season and month that ended one to three days ago (`justEnded`), with a podium and
   level buttons, starting at the first level someone finished. The year has no buttons: one podium with every game added up, as in Ranks, Yearly (owner's decision). The day's top three are in `purr:champs:<pet|myst>:top`. No results or no connection: the banner goes.
 - **Score breakdown** (`scoreParts` in `puzzle.js`, `calcHtml` in `app.js`): shown on the result sheet and under a tapped leaderboard row (not All-time). Speed bonus is derived from the stored score so lines always add up; `scripts/verify-score.js` checks that.
-- **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar. `load()` shows it
+- **Loading state** (`runner()`): pets hopping across a lane above an indeterminate bar; on `/mystery` a magnifying glass over dark pets (`.seek`), also as its start and case loading screen. `load()` shows it
   only for a list not yet seen and only if the fetch takes longer than 150 ms, and a token guards against stale
   responses. Static under `prefers-reduced-motion`.
 - **Leaderboard loading**: `rankSeen` keeps each fetched list for the page visit. A seen list is drawn at once,

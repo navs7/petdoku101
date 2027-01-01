@@ -2,8 +2,8 @@ import { getPuzzle, configFor, DIFFS, levelFor, dateKey, parseKey, addDays, scor
 import { pet, mountSprite } from './pets.js';
 import { seasonFor, greeting, applySeason, activeSeason, celebrate } from './season.js';
 import { nextHint, applyHint, unitCells } from './hints.js';
-import { createBackend, ls } from './backend.js';
-import { $, app, esc, ico, I, $$, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, launched, calm, banners, bindBanners } from './ui.js';
+import { createBackend, ls, liveStreak } from './backend.js';
+import { $, app, esc, ico, I, $$, NO_PLAYER, fmtDate, toast, buzz, nav, addLayer, removeLayer, dropKind, sheet, darkNow, applyTheme, runner, shareSheet, toggleTheme, onboarding, slides, house, banners, bindBanners } from './ui.js';
 import { filters, bindFilters, isSum, periodBar, step, totals, forgetTotals, champBanners, bindChampions } from './champs.js';
 import { periodOf, seasonBadges, extraLife } from './periods.js';
 import { isMissing, addResults } from './compare.js';
@@ -114,8 +114,7 @@ async function boot() {
   mountSprite();
   refreshSeason();
   app.innerHTML = `<div class="loader">${pet(0)}</div>`;
-  S.be = await createBackend();
-  try { S.me = await S.be.init(); } catch (e) {
+  try { S.be = await createBackend(); S.me = await S.be.init(); } catch (e) {
     console.error(e);
     const code = e.code || e.message || '';
     const msg = /admin-restricted|operation-not-allowed/.test(code)
@@ -141,14 +140,13 @@ async function boot() {
     S.today = dateKey();
     refreshSeason();
     if (!document.hidden && S.me) resend();
-    if (document.hidden) { persist(); sendHearts(); }
+    if (document.hidden) persist();
     else if (G) tick();
     else if (!inGame() && S.me) go(S.tab);
   });
   setInterval(() => {
     const c = $('#cd'); if (c) c.textContent = untilMidnight();
     else if (S.me && !inGame() && !$('.scrim') && !$('.howto')) untilMidnight(); // a new day also redraws the other tabs
-    if ($('.mb.soon') && launched() && !$('.scrim') && !$('.howto')) go('home'); // the launch moment, on a page left open
   }, 1000);
 }
 function untilMidnight() {
@@ -180,59 +178,13 @@ function go(tab) {
 }
 
 // ---------------- Petdoku Mystery banner ----------------
-// Until the launch: "coming soon" with a heart counter shared by all players. After it: a link to the game.
-// Taps show at once and are sent together every two seconds, because one Firestore document takes about one write a second.
-const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.4 2 12 2 8.2 2 5.3 4.2 3 7 3c2 0 3.8 1.1 5 3 1.2-1.9 3-3 5-3 2.8 0 5 2.3 5 5.2 0 3.8-3 7.200-10 12.8z"/></svg>';
-const love = { total: null, unsent: 0, busy: false, timer: null };
-async function sendHearts() {
-  clearTimeout(love.timer); love.timer = null;
-  const n = Math.min(500, love.unsent); // the rules' limit for one write
-  if (!n || love.busy) return;
-  love.busy = true; love.unsent -= n;
-  try { await S.be.addHearts(n); } catch (e) { love.unsent += n; console.warn('Hearts not sent', e); return; } // kept, and sent with the next tap
-  finally { love.busy = false; }
-  if (love.unsent) love.timer ??= setTimeout(sendHearts, 2000);
-}
-const showHearts = (n) => { const el = $('#hearts'); if (el) el.textContent = n.toLocaleString(); };
-// The first number runs up from zero.
-function countUp() {
-  const t0 = performance.now(), step = (now) => {
-    const k = calm() ? 1 : Math.min(1, Math.max(0, (now - t0) / 1100));
-    showHearts(Math.round(love.total * (1 - (1 - k) ** 3)));
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-function tapHeart(btn) {
-  love.unsent++; buzz(8);
-  if (love.total != null) showHearts(++love.total);
-  love.timer ??= setTimeout(sendHearts, 2000);
-  if (calm()) return;
-  btn.firstElementChild.animate([{ transform: 'scale(1)' }, { transform: 'scale(.78)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
-  $('#hearts').animate([{ transform: 'none' }, { transform: 'translateY(-4px) scale(1.12)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
-  if (btn.childElementCount > 17) return;
-  btn.insertAdjacentHTML('beforeend', `<i class="fly">${HEART}</i>`);
-  const fly = btn.lastElementChild, x = Math.random() * 90 - 45, r = Math.random() * 50 - 25, s = .5 + Math.random() * .6;
-  fly.animate([
-    { transform: `scale(${s * .4})`, opacity: 1 },
-    { transform: `translate(${x * .7}px, -50px) rotate(${r}deg) scale(${s})`, opacity: 1, offset: .5 },
-    { transform: `translate(${x}px, -112px) rotate(${-r}deg) scale(${s * .8})`, opacity: 0 },
-  ], { duration: 1100 + Math.random() * 400, easing: 'cubic-bezier(.2, .7, .4, 1)' }).onfinish = () => fly.remove();
-}
 const MYSTERY_BANNER_END = '2027-01-10'; // the last day (the player's local date) of the new-game banner; the link at the bottom of Home stays
 const mysteryUrl = () => '/mystery' + (S.be.mode === 'local' ? '?demo' : '');
 const mysteryBanner = () => {
   if (S.today > MYSTERY_BANNER_END) return '';
   const faces = `<span class="mbwin" aria-hidden="true">${pet(2)}${pet(3)}</span>`;
-  if (launched()) return `<a class="mb live" href="${mysteryUrl()}" target="_blank" rel="noopener">${faces}<span class="mbtext"><b>Petdoku Mystery</b>New game: who took the treats?</span><span class="mbgo">Try it</span><span class="vh">Opens in a new tab</span></a>`;
-  return `<section class="mb soon" aria-label="New game coming soon">${faces}<span class="mbtext"><b>New game coming soon</b>1 January, 6 AM IST</span>
-    <button type="button" class="heart"><span>${HEART}</span><b id="hearts">${love.total == null ? '' : love.total.toLocaleString()}</b><span class="vh">hearts. Tap to send one.</span></button></section>`;
+  return `<a class="mb" href="${mysteryUrl()}" target="_blank" rel="noopener">${faces}<span class="mbtext"><b>Petdoku Mystery</b>New game: who took the treats?</span><span class="mbgo">Try it</span><span class="vh">Opens in a new tab</span>${house(S.me.avatar || 0)}</a>`;
 };
-function bindHeart(el) {
-  const btn = $('.heart', el); if (!btn) return;
-  btn.addEventListener('click', () => tapHeart(btn));
-  if (love.total == null) S.be.hearts().then((n) => { love.total = n + love.unsent; countUp(); }).catch((e) => console.warn('Hearts not loaded', e)); // no number is better than a wrong one
-}
 
 // ---------------- home ----------------
 function home() {
@@ -257,18 +209,21 @@ function home() {
       ${d ? `<span class="score">${fmtTime(d.adj)}</span>` : ''}
       ${d || lost ? shareBtn('time', 'Time Attack') : ''}</button>`;
   const days = [...Array(7)].map((_, i) => addDays(t, i - 6));
+  // The Mystery banner is a tall slide of its own, unless the extra life needs the "What's new" slide too.
+  const tall = champBanners(t, rankMin(), RANK_GAMES), life = lifeBanner(myRows(), t, KIT.life), myst = mysteryBanner();
+  const news = tall.length && myst && !life ? banners([...tall, myst], []) : banners(tall, [life, myst].filter(Boolean));
   return {
     html: `<div class="top"><div class="brand">${pet(0)}Petdoku</div>
-        <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${S.me.streak || 0}</span>
+        <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${liveStreak(S.me)}</span>
           <button type="button" class="chip chip-ic" id="theme" aria-label="${darkNow() ? 'Switch to light theme' : 'Switch to dark theme'}" title="${darkNow() ? 'Light theme' : 'Dark theme'}">${ico(darkNow() ? I.sun : I.moon)}</button></div></div>
       <div class="hello"><small>${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })} · Puzzle ${lv} of 365</small><h1>Hi, @${esc(S.me.username)}</h1>${activeSeason() ? `<p class="greet">${greeting(activeSeason(), t)}</p>` : ''}</div>
-      <div id="news">${banners(champBanners(t, rankMin(), RANK_GAMES), [lifeBanner(myRows(), t, KIT.life), mysteryBanner()].filter(Boolean))}</div><div class="cards">${levelCard}${timeCard}</div>
+      <div id="news">${news}</div><div class="cards">${levelCard}${timeCard}</div>
       <div class="sec"><h3>This week</h3><span>${S.me.totalPoints || 0} pts all-time</span></div>
       <div class="week">${days.map((d) => `<div class="wd ${d === t ? 'today' : ''}">${fmtDate(d, { weekday: 'short' })}<b>${parseKey(d).getDate()}</b><i><em class="l ${anyLevel(d, H) ? 'on' : ''}"></em><em class="t ${H[d]?.time ? 'on' : ''}"></em></i></div>`).join('')}</div>
       <p class="next">Next puzzle in <b id="cd">${untilMidnight()}</b></p>
-      <footer class="more">${launched() ? `<a href="${mysteryUrl()}">Play Petdoku Mystery</a><br>` : ''}Like Petdoku? <a href="https://navs-app-studio.web.app/" target="_blank" rel="noopener">More apps from the developer</a></footer>`,
+      <footer class="more"><a href="${mysteryUrl()}">Play Petdoku Mystery</a><br>Like Petdoku? <a href="https://navs-app-studio.web.app/" target="_blank" rel="noopener">More apps from the developer</a></footer>`,
     bind(el) {
-      bindHeart(el); bindBanners(el);
+      bindBanners(el);
       bindChampions(el, { be: S.be, today: t, me: S.me.uid, id: 'pet', games: RANK_GAMES, recap: (p) => seasonRecap(myRows(), p, KIT) });
       $('#theme', el).addEventListener('click', (e) => toggleTheme(e.currentTarget));
       el.addEventListener('keydown', (e) => { // the share control sits inside the card button, so give it its own keys

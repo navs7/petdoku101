@@ -380,22 +380,28 @@ p { margin: 0; text-wrap: pretty; }
 .mb { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 10px; border-radius: 16px; background: #131D36; color: #C6CFE4; text-decoration: none; }
 .mbwin { position: relative; flex: none; width: 52px; height: 50px; overflow: hidden; border: 3px solid #0A1020; border-radius: 6px 6px 2px 2px; background: #F6CF6B; }
 .mbwin .cat { position: absolute; width: 30px; bottom: -6px; left: -2px; } .mbwin .cat + .cat { left: auto; right: -3px; bottom: -5px; }
-.mb.soon .mbwin .cat { filter: brightness(0); opacity: .82; animation: peek 5s ease-in-out infinite; } .mb.soon .mbwin .cat + .cat { animation-delay: -2.2s; }
-@keyframes peek { 0%, 55%, 100% { transform: none; } 70%, 85% { transform: translateY(-5px) rotate(-3deg); } }
 .mbtext { flex: 1; min-width: 0; font-size: .82rem; line-height: 1.3; } .mbtext b { display: block; font: 800 .92rem/1.2 var(--display); color: #F6CF6B; text-wrap: balance; }
 @media (max-width: 379px) { .mbwin { display: none; } .mb { padding-left: 16px; } }
-.heart { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 46px; height: 46px; padding: 0 11px; border-radius: 99px; background: #2C3A5E; color: #F3F1E6; box-shadow: 0 0 0 1.5px #46578A; -webkit-user-select: none; user-select: none; }
-.heart:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-.heart svg { display: block; width: 24px; height: 24px; fill: #FF5A6E; } .heart span svg { animation: beat 1.8s ease-in-out infinite; }
-.heart b { font: 800 1.05rem/1 var(--display); font-variant-numeric: tabular-nums; } .heart b:empty { display: none; }
-.heart .fly { position: absolute; left: 11px; top: 11px; pointer-events: none; will-change: transform, opacity; }
-@keyframes beat { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.13); } 24% { transform: scale(1); } 32% { transform: scale(1.07); } }
-.mb.live { transition: transform .15s var(--ease); } .mb.live:active { transform: scale(.985); }
-.mb.live:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.mb { transition: transform .15s var(--ease); } .mb:active { transform: scale(.985); }
+.mb:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .mbgo { flex: none; padding: 10px 15px; border-radius: 8px; background: #F6CF6B; color: #231A05; font-weight: 700; font-size: .92rem; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .mb .cat, .heart svg { animation: none !important; } }
 
+/* a house at night, in Mystery's home screen and in the tall Mystery banner: one lamp after another shows who is there */
+.house { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 52px 4px 0; padding: 12px 14px 14px; background: #2C3A5E; border-bottom: 6px solid #0A1020; }
+.house::before { content: ''; position: absolute; left: -10px; right: -10px; bottom: 100%; height: 34px; background: #0A1020; clip-path: polygon(9% 0, 76% 0, 76% 0, 91% 0, 100% 100%, 0 100%); }
+.house i { position: relative; aspect-ratio: 5 / 6; overflow: hidden; border: 3px solid #0A1020; border-radius: 4px 4px 0 0; background: #16213D; }
+.house .cat { position: absolute; left: 6%; bottom: -10%; width: 88%; height: auto; filter: brightness(0); opacity: .55; }
+.house em { position: absolute; inset: 0; background: #F6CF6B; opacity: 0; animation: lamp 10s calc(var(--k) * 2s) infinite both; }
+.house em .cat { filter: none; opacity: 1; }
+@keyframes lamp { 0%, 24%, 100% { opacity: 0; } 3%, 20% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .house em { animation: none; } .house i:nth-child(odd) em { opacity: 1; } }
+.mb .house { display: none; }
+/* next to podiums, without other news: the Mystery banner as tall as they are */
+.caro.tall > .mb { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: space-between; padding: 14px 14px 0; overflow: hidden;
+  background: radial-gradient(circle at 50% 84px, #F6E3A8 0 13px, rgba(246,227,168,.22) 14px, transparent 36px), radial-gradient(1.5px 1.5px at 12% 88px, #fff, transparent), radial-gradient(1.5px 1.5px at 30% 74px, #fff, transparent), radial-gradient(1.5px 1.5px at 72% 78px, #fff, transparent), radial-gradient(1.5px 1.5px at 90% 92px, #fff, transparent), #131D36; }
+.caro.tall > .mb .mbwin { display: none; } .caro.tall > .mb .mbtext b { font-size: 1.2rem; }
+.caro.tall > .mb .house { display: grid; grid-column: 1 / -1; margin: 0 10px; } .caro.tall > .mb .house i { aspect-ratio: auto; height: 62px; } .caro.tall > .mb .house .cat { bottom: -6px; }
 /* the banners on Home: one row to swipe. .tall: with podiums, all slides are podium height and the slim banners share one (.newsb). The row reaches the screen's edges, so nothing is cut off mid-swipe */
 .caro { display: grid; grid-template-columns: minmax(0, 1fr); margin: -4px -16px 0; padding: 4px 16px 14px; overflow: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .caro:empty { display: none; }

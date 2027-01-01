@@ -1,4 +1,5 @@
 // Checks the head-to-head maths (public/js/compare.js) with small hand-made players.
+import { nextStats, liveStreak } from '../public/js/backend.js';
 import { h2h, dir, rel, isMissing, addResults } from '../public/js/compare.js';
 
 let failed = 0;
@@ -43,6 +44,15 @@ const now = addResults(had, list);
 eq('add: own ranked result stays, practice gives way, new day is added', [now.d1.time.score, now.d1.level_easy.score, now.d3.time.score], [1, 20, 30]);
 eq('add: a result the server does not have is not marked as sent', now.d2.time.sent, undefined);
 eq('missing: nothing more to fetch afterwards', isMissing(now, 3), false);
+
+// The streak that is stored with a result, and the one that is shown.
+const st = (lastDate, date, streak = 7, bestStreak = 9) => { const s = nextStats({ lastDate, streak, bestStreak, totalPoints: 100, solved: 3 }, { date, score: 50 }); return [s.streak, s.bestStreak, s.lastDate, s.totalPoints, s.solved]; };
+eq('streak: first result ever', nextStats({}, { date: '2027-01-01', score: 50 }), { streak: 1, bestStreak: 1, lastDate: '2027-01-01', totalPoints: 50, solved: 1 });
+eq('streak: the next day, over a new year', st('2026-12-31', '2027-01-01', 9), [10, 10, '2027-01-01', 150, 4]);
+eq('streak: a second result the same day', st('2027-01-01', '2027-01-01'), [7, 9, '2027-01-01', 150, 4]);
+eq('streak: a missed day starts again', st('2027-01-01', '2027-01-03'), [1, 9, '2027-01-03', 150, 4]);
+eq('streak: a late result of an older day changes only the totals', st('2027-01-03', '2027-01-02'), [7, 9, '2027-01-03', 150, 4]);
+eq('streak shown: today, yesterday, two days ago, never', ['2027-01-03', '2027-01-02', '2027-01-01', null].map((lastDate) => liveStreak({ streak: 7, lastDate }, '2027-01-03')), [7, 7, 0, 0]);
 
 console.log(failed ? `\n${failed} failed` : '\nall compare checks passed');
 process.exit(failed ? 1 : 0);

@@ -106,8 +106,9 @@ export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 // and its end brings the next slide; after the last comes the first. A touch empties the dot; a mouse over the row, keyboard focus or an open sheet holds it (app.css);
 // choosing a level on a podium stops it until Home opens again. No animation under prefers-reduced-motion, so no sliding.
 const dots = (n) => [...Array(n)].map((_, i) => `<button type="button" aria-label="Show banner ${i + 1}" aria-pressed="${!i}"></button>`).join('');
-export function banners(tall, slim) {
-  const list = tall.length && slim.length ? [...tall, `<section class="newsb"><h2>What's new</h2>${slim.join('')}</section>`] : [...tall, ...slim];
+export function banners(tall, slim, newsFirst) {
+  const news = tall.length && slim.length ? [`<section class="newsb"><h2>What's new</h2>${slim.join('')}</section>`] : slim;
+  const list = newsFirst ? [...news, ...tall] : [...tall, ...news];
   return list.length ? `<section class="caro ${tall.length ? 'tall' : ''}" aria-label="News">${list.join('')}</section><div class="cdots">${dots(list.length)}</div>` : '';
 }
 export function bindBanners(el) {

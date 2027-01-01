@@ -183,7 +183,7 @@ const mysteryUrl = () => '/mystery' + (S.be.mode === 'local' ? '?demo' : '');
 const mysteryBanner = () => {
   if (S.today > MYSTERY_BANNER_END) return '';
   const faces = `<span class="mbwin" aria-hidden="true">${pet(2)}${pet(3)}</span>`;
-  return `<a class="mb" href="${mysteryUrl()}" target="_blank" rel="noopener">${faces}<span class="mbtext"><b>Petdoku Mystery</b>New game: who took the treats?</span><span class="mbgo">Try it</span><span class="vh">Opens in a new tab</span>${house(S.me.avatar || 0)}</a>`;
+  return `<a class="mb" href="${mysteryUrl()}" target="_blank" rel="noopener">${faces}<span class="mbtext"><b>New game is <em>live now!</em></b>Petdoku Mystery<u>: who took the treats?</u></span><span class="mbgo">Play now</span><span class="vh">Opens in a new tab</span>${house(S.me.avatar || 0)}</a>`;
 };
 
 // ---------------- home ----------------
@@ -209,9 +209,9 @@ function home() {
       ${d ? `<span class="score">${fmtTime(d.adj)}</span>` : ''}
       ${d || lost ? shareBtn('time', 'Time Attack') : ''}</button>`;
   const days = [...Array(7)].map((_, i) => addDays(t, i - 6));
-  // The Mystery banner is a tall slide of its own, unless the extra life needs the "What's new" slide too.
+  // The Mystery banner comes first. Next to podiums it is a tall slide of its own, unless the extra life needs the "What's new" slide too.
   const tall = champBanners(t, rankMin(), RANK_GAMES), life = lifeBanner(myRows(), t, KIT.life), myst = mysteryBanner();
-  const news = tall.length && myst && !life ? banners([...tall, myst], []) : banners(tall, [life, myst].filter(Boolean));
+  const news = tall.length && myst && !life ? banners([myst, ...tall], []) : banners(tall, [myst, life].filter(Boolean), !!myst);
   return {
     html: `<div class="top"><div class="brand">${pet(0)}Petdoku</div>
         <div class="chips"><span class="chip" title="Day streak">${ico(I.flame)}${liveStreak(S.me)}</span>

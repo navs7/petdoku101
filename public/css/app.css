@@ -380,7 +380,7 @@ p { margin: 0; text-wrap: pretty; }
 .mb { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 10px; border-radius: 16px; background: #131D36; color: #C6CFE4; text-decoration: none; }
 .mbwin { position: relative; flex: none; width: 52px; height: 50px; overflow: hidden; border: 3px solid #0A1020; border-radius: 6px 6px 2px 2px; background: #F6CF6B; }
 .mbwin .cat { position: absolute; width: 30px; bottom: -6px; left: -2px; } .mbwin .cat + .cat { left: auto; right: -3px; bottom: -5px; }
-.mbtext { flex: 1; min-width: 0; font-size: .82rem; line-height: 1.3; } .mbtext b { display: block; font: 800 .92rem/1.2 var(--display); color: #F6CF6B; text-wrap: balance; }
+.mbtext { flex: 1; min-width: 0; font-size: .82rem; line-height: 1.3; } .mbtext b { display: block; font: 800 1rem/1.2 var(--display); color: #fff; text-wrap: balance; } .mbtext em { font-style: normal; color: #F6CF6B; }
 @media (max-width: 379px) { .mbwin { display: none; } .mb { padding-left: 16px; } }
 .mb { transition: transform .15s var(--ease); } .mb:active { transform: scale(.985); }
 .mb:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -396,12 +396,16 @@ p { margin: 0; text-wrap: pretty; }
 .house em .cat { filter: none; opacity: 1; }
 @keyframes lamp { 0%, 24%, 100% { opacity: 0; } 3%, 20% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .house em { animation: none; } .house i:nth-child(odd) em { opacity: 1; } }
-.mb .house { display: none; }
+.mb .house, .mb:not(.caro.tall > *) u { display: none; } .mb u { text-decoration: none; }
 /* next to podiums, without other news: the Mystery banner as tall as they are */
-.caro.tall > .mb { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: space-between; padding: 14px 14px 0; overflow: hidden;
-  background: radial-gradient(circle at 50% 84px, #F6E3A8 0 13px, rgba(246,227,168,.22) 14px, transparent 36px), radial-gradient(1.5px 1.5px at 12% 88px, #fff, transparent), radial-gradient(1.5px 1.5px at 30% 74px, #fff, transparent), radial-gradient(1.5px 1.5px at 72% 78px, #fff, transparent), radial-gradient(1.5px 1.5px at 90% 92px, #fff, transparent), #131D36; }
-.caro.tall > .mb .mbwin { display: none; } .caro.tall > .mb .mbtext b { font-size: 1.2rem; }
-.caro.tall > .mb .house { display: grid; grid-column: 1 / -1; margin: 0 10px; } .caro.tall > .mb .house i { aspect-ratio: auto; height: 62px; } .caro.tall > .mb .house .cat { bottom: -6px; }
+.caro.tall > .mb { flex-direction: column; align-items: stretch; gap: 0; padding: 14px 14px 0; overflow: hidden;
+  background: radial-gradient(circle at 88% 104px, #F6E3A8 0 15px, rgba(246,227,168,.22) 16px, transparent 42px), radial-gradient(1.5px 1.5px at 62% 88px, #fff, transparent), radial-gradient(1.5px 1.5px at 74% 122px, #fff, transparent), radial-gradient(1.5px 1.5px at 96% 66px, #fff, transparent), #131D36; }
+.caro.tall > .mb .mbwin { display: none; } .caro.tall > .mb .mbtext { flex: none; font-size: .95rem; }
+.caro.tall > .mb .mbtext b { margin-bottom: 3px; font-size: clamp(1.45rem, 7.4vw, 1.9rem); line-height: 1.05; color: #fff; }
+.caro.tall > .mb .mbgo { align-self: flex-start; margin: 11px 0 auto; padding: 11px 24px; font-size: 1.1rem; transform-origin: 0 50%; animation: golive 1.5s ease-in-out infinite; }
+.caro.tall > .mb .house { display: grid; margin: 0 10px; padding-block: 8px; } .caro.tall > .mb .house i { aspect-ratio: auto; height: 48px; } .caro.tall > .mb .house .cat { bottom: -9px; } .caro.tall > .mb .house::before { height: 24px; }
+@keyframes golive { 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .caro.tall > .mb .mbgo { animation: none; } }
 /* the banners on Home: one row to swipe. .tall: with podiums, all slides are podium height and the slim banners share one (.newsb). The row reaches the screen's edges, so nothing is cut off mid-swipe */
 .caro { display: grid; grid-template-columns: minmax(0, 1fr); margin: -4px -16px 0; padding: 4px 16px 14px; overflow: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .caro:empty { display: none; }

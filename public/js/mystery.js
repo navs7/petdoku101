@@ -134,7 +134,15 @@ function go(tab) {
   view.bind($('.screen'));
   if (tab === 'home' && !$('.intro')) firstHowTo();
 }
-const firstHowTo = () => { if (!ls.get('purr:myst:seenHowTo')) howTo(); };
+const firstHowTo = () => { if (!ls.get('purr:myst:seenHowTo')) howTo(() => setTimeout(practiceTip, 400)); }; // once How to play has slid away
+// New players, once: where to practise.
+function practiceTip() {
+  if (S.tab !== 'home' || inGame() || $('.scrim')) return;
+  const s = sheet(`<div class="ptip"><i aria-hidden="true">${ico(I.cal)}</i><h2>Want to practise first?</h2>
+    <p class="sub">Open the <b>Calendar</b> tab and pick a past day. Practice does not count for ranks, points or your streak.</p>
+    <button class="btn block" data-cal>Open the calendar</button><button class="btn ghost block" data-close>Play today’s cases</button></div>`);
+  s.addEventListener('click', (e) => { if (e.target.closest('[data-cal]')) { s.remove(); go('days'); } });
+}
 
 // ---------------- home ----------------
 // A level on a day: its result, if solved, and one word for its state.
@@ -591,7 +599,7 @@ const HOW = [
   { t: 'Submit your answer', p: `Place every pet, then submit. A wrong answer costs ${COST} points and does not say which pet is wrong. After 10 days in a row in a season, the first one in each case is free the next day. A hint also costs ${COST}. Fast solves earn up to 200 extra. <b>Give up</b> shows the answer, without points. The clock runs until you pause it.`, art: () => pet(0) },
   SEASON_SLIDE,
 ];
-const howTo = () => slides(HOW, 'purr:myst:seenHowTo');
+const howTo = (onClose) => slides(HOW, 'purr:myst:seenHowTo', onClose);
 
 if (DEMO) window.__game = () => G; // for testing in demo mode only
 // The first visit starts with the story, while the page loads behind it. On test hosts ?intro shows it again.

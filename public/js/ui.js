@@ -271,10 +271,10 @@ export function onboarding(be, { brand, title, lede }, done) {
 
 // How to play, one slide at a time in a tall sheet: slides = [{ t: title, p: text, art }]. `key` remembers that it was seen.
 // The right half goes on and the left half goes back. The halves are real buttons, so keys and screen readers can use them.
-export function slides(list, key) {
+export function slides(list, key, onClose) {
   if ($('.howto')) return;
   let i = 0;
-  const el = sheet('<div class="hbody"><button type="button" class="tap" data-step="-1" aria-label="Previous"></button><button type="button" class="tap" data-step="1" aria-label="Next"></button><div class="hin" aria-live="polite"></div></div>', () => ls.set(key, 1));
+  const el = sheet('<div class="hbody"><button type="button" class="tap" data-step="-1" aria-label="Previous"></button><button type="button" class="tap" data-step="1" aria-label="Next"></button><div class="hin" aria-live="polite"></div></div>', () => { ls.set(key, 1); onClose?.(); });
   el.classList.add('howto'); el.firstElementChild.setAttribute('aria-label', 'How to play');
   const [back, next] = $$('.tap', el);
   const draw = () => {

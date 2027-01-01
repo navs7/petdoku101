@@ -142,7 +142,7 @@ other pet, the thief. The idea is common to clue-placement puzzles; art, names, 
 - **Give up** (`askGiveUp`, `reveal`): shows the solution, saves no result. On a ranked day `purr:myst:quit:…` locks the case until the date
   changes (this browser only); practice can be tried again.
 - **First visit** (`mystery-intro.js`, end of `mystery.css`): a 15 second story over the loading page, then circles of colour and a growing hole (`--hole`, a mask) uncover it. One CSS timeline; the surge waits for the last
-  animation (`getAnimations`), so nothing in it may repeat forever. Shown once per browser (`purr:myst:seenIntro`), not under `prefers-reduced-motion`; Skip and Back end it. `?intro` replays it on test hosts. How to play opens after it.
+  animation (`getAnimations`), so nothing in it may repeat forever. Shown once per browser (`purr:myst:seenIntro`), not under `prefers-reduced-motion`; Skip and Back end it. `?intro` replays it on test hosts. How to play opens after it, then once a popup that points to the calendar for practice (`practiceTip`).
 - **Undo** restores a snapshot of pets, notes and crosses (`change()`), one per action.
 - **Backend**: `createBackend(MYSTERY)`. Results in `mysteryDays/{date_level}/solves/{uid}`, stats in `mysteryStats/{uid}` (numbers and dates
   only; names come from `users`). Petdoku's totals are never touched. The results collection must not be called `entries`: Compare and
